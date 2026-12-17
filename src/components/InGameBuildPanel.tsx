@@ -12,11 +12,8 @@ import {
 import { getTeamCounterBuild, inferLanes } from '../engine/counterEngine';
 import { getUiText, type Lang } from '../i18n/translations';
 import { normalizeSearchText } from '../services/ddragon';
-import type {
-  ChampionData,
-  PatchDataset,
-} from '../types/lol';
-import { buildOpggMatchupUrl, fetchOpggBuild, type OpggBuildData } from '../services/opgg';
+import type { ChampionData, Lane, PatchDataset } from '../types/lol';
+import { buildOpggMatchupUrl, championToOpggSlug, fetchOpggBuild, type OpggBuildData } from '../services/opgg';
 import { localizeText } from '../i18n/localize';
 import { GuideBubble } from './GuideBubble';
 
@@ -46,38 +43,47 @@ export function InGameBuildPanel({
     myChampion ? 'enemy' : 'me',
   );
   const [gridQuery, setGridQuery] = useState('');
+  const [laneChoice, setLaneChoice] = useState<{ championId: string; lane: Lane } | null>(null);
+
+  const activeLane = myChampion
+    ? laneChoice?.championId === myChampion.id
+      ? laneChoice.lane
+      : inferLanes(myChampion)[0] ?? 'MID'
+    : 'MID';
 
   const teamAnalysis = useMemo(() => {
     if (enemyTeam.length === 0) return null;
     // Compute team damage & threats even before myChampion is chosen
-    return getTeamCounterBuild(myChampion ?? enemyTeam[0], enemyTeam, dataset);
-  }, [myChampion, enemyTeam, dataset]);
+    return getTeamCounterBuild(myChampion ?? enemyTeam[0], enemyTeam, dataset, activeLane);
+  }, [myChampion, enemyTeam, dataset, activeLane]);
 
-  const activeOpggBuild =
-    myChampion && opggBuild?.championSlug === myChampion.nameEn.toLowerCase().replace(/[^a-z0-9]/g, '')
+  const activeOpggBuild = myChampion && opggBuild &&
+    opggBuild?.championSlug === championToOpggSlug(myChampion.nameEn) &&
+    opggBuild.lane === activeLane
       ? opggBuild
-      : opggBuild && myChampion
-        ? opggBuild
-        : null;
+      : null;
 
   const build = useMemo(() => {
     if (!myChampion || enemyTeam.length === 0) return null;
     if (!teamAnalysis) return null;
     if (!activeOpggBuild) return teamAnalysis;
 
+    const bootIds = new Set(['3006', '3009', '3020', '3047', '3111', '3117', '3158']);
     const excludedOpggIds = new Set([
       '2003', '2010', '2031', '2033', '2055',
       '1054', '1055', '1056', '1082', '1083',
-      '3006', '3009', '3020', '3047', '3111', '3117', '3158',
+      '1101', '1102', '1103', '3865', '3869', '3870', '3871', '3876', '3877',
+      ...bootIds,
       ...teamAnalysis.antiCounterItems.map((i) => i.item.id),
       ...(teamAnalysis.boots ? [teamAnalysis.boots.item.id] : []),
     ]);
-    const opggCoreItems = activeOpggBuild.itemIds
+    const opggItems = activeOpggBuild.itemIds
       .map((id) => dataset.itemsById[id])
-      .filter((item): item is NonNullable<typeof item> => Boolean(item))
+      .filter((item): item is NonNullable<typeof item> => Boolean(item));
+    const opggCoreItems = opggItems
       .filter((item) => !excludedOpggIds.has(item.id))
       .filter((item) => item.goldTotal >= 1800)
-      .slice(0, 6)
+      .slice(0, 3)
       .map((item, index) => ({
         item,
         category: 'core' as const,
@@ -87,21 +93,54 @@ export function InGameBuildPanel({
           : `Build popular en OP.GG para ${myChampion.nameEs}.`,
       }));
 
-    return opggCoreItems.length > 0
-      ? { ...teamAnalysis, coreItems: opggCoreItems }
-      : teamAnalysis;
-  }, [myChampion, enemyTeam.length, teamAnalysis, activeOpggBuild, dataset, lang]);
+    if (opggCoreItems.length === 0) return teamAnalysis;
 
-  const activeLane = useMemo(() => {
-    if (!myChampion) return 'MID';
-    const myLanes = inferLanes(myChampion);
-    if (enemyTeam.length > 0) {
-      const enemyLanes = inferLanes(enemyTeam[0]);
-      const shared = myLanes.find((l) => enemyLanes.includes(l));
-      if (shared) return shared;
-    }
-    return myLanes[0] ?? 'MID';
-  }, [myChampion, enemyTeam]);
+    const jungleStarterIds = new Set(['1101', '1102', '1103']);
+    const supportStarterIds = new Set(['3865', '3869', '3870', '3871', '3876', '3877']);
+    const laneStarterIds = activeLane === 'JUNGLE'
+      ? jungleStarterIds
+      : activeLane === 'SUPPORT'
+        ? supportStarterIds
+        : new Set(['1054', '1055', '1056']);
+    const opggStarter = opggItems.find((item) => laneStarterIds.has(item.id));
+    const opggBoots = opggItems.find((item) => bootIds.has(item.id));
+    let coreIndex = 0;
+    const orderedBuild = teamAnalysis.orderedBuild
+      .map((step) => {
+        if (step.stageEs === 'Inicial' && opggStarter) {
+          return {
+            ...step,
+            item: opggStarter,
+            reasonEs: `Inicio observado en OP.GG para ${myChampion.nameEs} en ${activeLane}.`,
+            reasonEn: `OP.GG observed starter for ${myChampion.nameEn} in ${activeLane}.`,
+          };
+        }
+        if (step.stageEs === 'Botas' && opggBoots) {
+          return {
+            ...step,
+            item: opggBoots,
+            reasonEs: `Botas observadas en OP.GG para ${myChampion.nameEs} en ${activeLane}.`,
+            reasonEn: `OP.GG observed boots for ${myChampion.nameEn} in ${activeLane}.`,
+          };
+        }
+        if (!step.isMatchupSpecific && step.item.goldTotal >= 1800 && opggCoreItems[coreIndex]) {
+          const coreItem = opggCoreItems[coreIndex++].item;
+          return {
+            ...step,
+            item: coreItem,
+            reasonEs: `Objeto principal observado en OP.GG para ${myChampion.nameEs} en ${activeLane}.`,
+            reasonEn: `OP.GG observed core item for ${myChampion.nameEn} in ${activeLane}.`,
+          };
+        }
+        return step;
+      })
+      .map((step, index, steps) => ({
+        ...step,
+        cumulativeGold: steps.slice(0, index + 1).reduce((gold, itemStep) => gold + itemStep.item.goldTotal, 0),
+      }));
+
+    return { ...teamAnalysis, coreItems: opggCoreItems, orderedBuild };
+  }, [myChampion, enemyTeam.length, teamAnalysis, activeOpggBuild, dataset, lang, activeLane]);
 
   const opggMatchupUrl = useMemo(() => {
     if (!myChampion) return null;
@@ -118,7 +157,10 @@ export function InGameBuildPanel({
     const requestKey = opggBuildRequestKey;
     fetchOpggBuild(myChampion.nameEn, activeLane)
       .then((data) => {
-        if (active) setOpggBuild(data);
+        if (active) {
+          setOpggBuild(data);
+          setOpggBuildFailedKey(null);
+        }
       })
       .catch(() => {
         if (active) {
@@ -289,6 +331,50 @@ export function InGameBuildPanel({
               </button>
             )}
           </div>
+
+          {myChampion && (
+            <label
+              className="soft-tile"
+              onClick={(event) => event.stopPropagation()}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 12,
+                padding: '9px 12px',
+                color: 'var(--ink-secondary)',
+                fontSize: '0.78rem',
+                fontWeight: 700,
+              }}
+            >
+              <span>{lang === 'en' ? 'Your position' : 'Tu posición'}</span>
+              <select
+                aria-label={lang === 'en' ? 'Your position' : 'Tu posición'}
+                value={activeLane}
+                onChange={(event) => setLaneChoice({ championId: myChampion.id, lane: event.target.value as Lane })}
+                style={{
+                  minWidth: 135,
+                  padding: '7px 10px',
+                  borderRadius: 10,
+                  border: '1px solid var(--border-subtle)',
+                  background: 'var(--bg-surface)',
+                  color: 'var(--ink-primary)',
+                  font: 'inherit',
+                }}
+              >
+                {(['TOP', 'JUNGLE', 'MID', 'ADC', 'SUPPORT'] as const).map((lane) => {
+                  const labels: Record<Lane, string> = {
+                    TOP: t.laneTop,
+                    JUNGLE: t.laneJungle,
+                    MID: t.laneMid,
+                    ADC: t.laneAdc,
+                    SUPPORT: t.laneSupport,
+                  };
+                  return <option key={lane} value={lane}>{labels[lane]}</option>;
+                })}
+              </select>
+            </label>
+          )}
 
           {/* Enemy Team Slots (1 to 5) */}
           <div
@@ -836,9 +922,9 @@ export function InGameBuildPanel({
                       : `OP.GG vs ${build.enemyChampion.nameEs} ↗`}
                   </a>
                 )}
-                {opggBuild?.sourceUrl && (
+                {activeOpggBuild?.sourceUrl && (
                   <a
-                    href={opggBuild.sourceUrl}
+                    href={activeOpggBuild.sourceUrl}
                     target="_blank"
                     rel="noreferrer"
                     className="secondary-pill-btn"

@@ -404,6 +404,7 @@ export function getTeamCounterBuild(
   myChamp: ChampionData,
   enemies: ChampionData[],
   dataset: PatchDataset,
+  lane: Lane = inferLanes(myChamp)[0] ?? 'MID',
 ): CounterBuildResult {
   const validEnemies = enemies.length > 0 ? enemies : [myChamp];
   const primaryEnemy = validEnemies[0];
@@ -721,7 +722,52 @@ export function getTeamCounterBuild(
     ],
   };
 
-  for (const entry of corePoolByClass[myClass]) {
+  const roleCorePool =
+    lane === 'SUPPORT' && (myClass === 'TANK' || myClass === 'AD_BRUISER')
+      ? [
+          {
+            ids: ['3190', '3050'],
+            terms: ["Locket of the Iron Solari", "Zeke's Convergence"],
+            reason: 'Protección y utilidad para iniciar o cubrir a tu equipo desde soporte.',
+            reasonEn: 'Protection and utility to engage or peel for your team as support.',
+          },
+          {
+            ids: ['3109', '3050'],
+            terms: ["Knight's Vow", "Zeke's Convergence"],
+            reason: 'Vincúlate con tu carry y reduce el daño que recibe.',
+            reasonEn: 'Link with your carry and reduce the damage they take.',
+          },
+          {
+            ids: ['3050', '3109'],
+            terms: ["Zeke's Convergence", "Knight's Vow"],
+            reason: 'Aporta resistencia y daño adicional alrededor de tus iniciaciones.',
+            reasonEn: 'Adds durability and damage around your engages.',
+          },
+        ]
+      : lane === 'SUPPORT' && myClass === 'AP_MAGE'
+        ? [
+            {
+              ids: ['6653', '4005'],
+              terms: ["Liandry's Torment", 'Imperial Mandate'],
+              reason: 'Daño de hostigamiento y presión sostenida desde una economía de soporte.',
+              reasonEn: 'Poke damage and sustained pressure on a support economy.',
+            },
+            {
+              ids: ['4005', '3116'],
+              terms: ['Imperial Mandate', "Rylai's Crystal Scepter"],
+              reason: 'Amplifica el daño aliado cuando hostigas o ralentizas al rival.',
+              reasonEn: 'Amplifies allied damage when you poke or slow enemies.',
+            },
+            {
+              ids: ['3116', '6653'],
+              terms: ["Rylai's Crystal Scepter", "Liandry's Torment"],
+              reason: 'Añade control y ayuda a mantener el daño de hostigamiento.',
+              reasonEn: 'Adds control and helps maintain your poke damage.',
+            },
+          ]
+        : corePoolByClass[myClass];
+
+  for (const entry of roleCorePool) {
     pushUnique(
       coreItems,
       findItem(dataset, entry.ids, entry.terms),
@@ -798,8 +844,19 @@ export function getTeamCounterBuild(
   const primaryEnemyTraits = inferTraits(primaryEnemy);
   const enemyPokes = primaryEnemyTraits.includes('poke');
   const starterItem =
-    myClass === 'ENCHANTER'
-      ? findItem(dataset, ['3865'], ['World Atlas', 'Atlas Mundial'], 350)
+    lane === 'JUNGLE'
+      ? findItem(
+          dataset,
+          myClass === 'TANK'
+            ? ['1103', '1102', '1101']
+            : myClass === 'AD_ASSASSIN' || myClass === 'AP_ASSASSIN'
+              ? ['1101', '1102', '1103']
+              : ['1102', '1101', '1103'],
+          ['jungle companion', 'compañero de jungla'],
+          1,
+        )
+      : lane === 'SUPPORT' || myClass === 'ENCHANTER'
+        ? findItem(dataset, ['3865'], ['World Atlas', 'Atlas Mundial'], 350)
       : enemyPokes && (myClass === 'AD_BRUISER' || myClass === 'TANK' || myClass === 'AD_ASSASSIN' || myClass === 'AP_ASSASSIN')
         ? findItem(dataset, ['1054'], ["Doran's Shield", 'Escudo de Doran'], 350)
         : myClass === 'AP_MAGE' || myClass === 'AP_ASSASSIN'
@@ -810,12 +867,20 @@ export function getTeamCounterBuild(
     'Inicial',
     'Starter',
     starterItem,
-    enemyPokes
-      ? `Aguanta el desgaste temprano de ${primaryEnemy.nameEs} sin perder súbditos.`
-      : `Objeto inicial estándar para ganar intercambios en los primeros niveles.`,
-    enemyPokes
-      ? `Survive ${primaryEnemy.nameEn}'s early poke without losing CS.`
-      : `Standard starter item to win early lane trades.`,
+    lane === 'JUNGLE'
+      ? 'Empieza con tu compañero de jungla; el efecto se elige según tu estilo y no con objetos de línea.'
+      : lane === 'SUPPORT'
+        ? 'Empieza con tu objeto de misión de soporte para generar oro y colocar guardianes.'
+        : enemyPokes
+          ? `Aguanta el desgaste temprano de ${primaryEnemy.nameEs} sin perder súbditos.`
+          : `Objeto inicial estándar para ganar intercambios en los primeros niveles.`,
+    lane === 'JUNGLE'
+      ? 'Start with your jungle companion; choose its effect for your play style, not a lane starter.'
+      : lane === 'SUPPORT'
+        ? 'Start with your support quest item to generate gold and place wards.'
+        : enemyPokes
+          ? `Survive ${primaryEnemy.nameEn}'s early poke without losing CS.`
+          : `Standard starter item to win early lane trades.`,
     enemyPokes,
   );
 
@@ -965,7 +1030,9 @@ export function getTeamCounterBuild(
     situationalItems,
     orderedBuild,
     gameplanEs: {
-      early: enemyIsHeavyHeal
+      early: lane === 'JUNGLE'
+        ? 'Prioriza una ruta de campamentos segura, mira dónde empieza el jungla rival y sincroniza tus emboscadas con las líneas que tienen prioridad.'
+        : enemyIsHeavyHeal
         ? 'No compres cortacuras en tu primer back: termina tu componente de daño y juega trades cortos hasta tener tu 1.º ítem.'
         : 'Respeta su pico de nivel 2–3 y compra tus botas defensivas en el primer o segundo regreso a base.',
       mid: `Con tu 1.º ítem + botas (y componente de 800g si se curan mucho), pelea Dragón/Heraldo alrededor de la mayor amenaza de ${primaryEnemy.nameEs} y su equipo.`,

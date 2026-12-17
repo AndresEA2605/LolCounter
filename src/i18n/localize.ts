@@ -1,4 +1,5 @@
 const REPLACEMENTS: Array<[RegExp, string]> = [
+  [/Prioriza una ruta de campamentos segura, mira dónde empieza el jungla rival y sincroniza tus emboscadas con las líneas que tienen prioridad\./i, 'Plan a safe camp route, track the enemy jungler start, and time ganks with lanes that have priority.'],
   [/Alternativa general de ([^ ]+) contra un rival de perfil (.+)\. No es un counter estadístico confirmado\./i, 'General $1 alternative against an enemy with a $2 profile. This is not a statistically confirmed counter.'],
   [/Con ([^,]+) frente a ([^,]+),/gi, 'With $1 against $2,'],
   [/prioriza/gi, 'prioritize'],
