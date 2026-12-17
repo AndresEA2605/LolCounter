@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getCounterBuild, getCountersForChampion, getLaneThreatProfile, getPatchTierList, getTeamCounterBuild, inferLanes, inferTraits } from './counterEngine';
+import { getCounterBuild, getCountersForChampion, getLaneThreatProfile, getPatchChampionAnalysis, getPatchTierList, getTeamCounterBuild, inferLanes, inferTraits } from './counterEngine';
 import { normalizeSearchText } from '../services/ddragon';
 import { championToOpggSlug, resolveOpggLane } from '../services/opgg';
 import type { ChampionData, ItemData, PatchDataset } from '../types/lol';
@@ -169,6 +169,19 @@ describe('counterEngine', () => {
     expect(threat.score).toBeGreaterThanOrEqual(70);
     expect(threat.level).toBe('hard');
     expect(threat.goldenRuleEs.length).toBeGreaterThan(10);
+  });
+
+  it('precomputes a shared champion analysis index once per dataset', () => {
+    const camille = champion('Camille', 'Camille', ['Fighter', 'Assassin'], 8, 2);
+    const viego = champion('Viego', 'Viego', ['Fighter', 'Assassin'], 8, 2);
+    const data = dataset([camille, viego]);
+    const analysis = getPatchChampionAnalysis(data);
+
+    expect(analysis.size).toBe(2);
+    expect(analysis.get('Camille')?.lanes).toEqual(['TOP']);
+    expect(analysis.get('Camille')?.traits).toEqual(inferTraits(camille));
+    expect(analysis.get('Camille')?.threat).toEqual(getLaneThreatProfile(camille));
+    expect(getPatchChampionAnalysis(data)).toBe(analysis);
   });
 
   it('analyzes a full 5-enemy team composition for damage split and threats', () => {

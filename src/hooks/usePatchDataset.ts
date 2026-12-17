@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { getPatchChampionAnalysis } from '../engine/counterEngine';
 import { checkForNewPatch, loadPatchDataset } from '../services/ddragon';
 import type { PatchDataset } from '../types/lol';
 
@@ -31,6 +32,7 @@ export function usePatchDataset() {
   const datasetRef = useRef<PatchDataset | null>(null);
 
   const acceptDataset = useCallback((dataset: PatchDataset) => {
+    getPatchChampionAnalysis(dataset);
     datasetRef.current = dataset;
     setState({
       dataset,
@@ -51,14 +53,7 @@ export function usePatchDataset() {
 
     try {
       const dataset = await loadPatchDataset(force);
-      datasetRef.current = dataset;
-      setState({
-        dataset,
-        status: dataset.isOfflineFallback ? 'offline' : 'ready',
-        error: null,
-        warning: null,
-        syncing: false,
-      });
+      acceptDataset(dataset);
       return dataset;
     } catch (error) {
       const message = error instanceof Error ? error.message : NETWORK_ERROR;
@@ -80,7 +75,7 @@ export function usePatchDataset() {
       }
       return null;
     }
-  }, []);
+  }, [acceptDataset]);
 
   const checkForUpdates = useCallback(async () => {
     const current = datasetRef.current;

@@ -13,17 +13,46 @@ import type {
   TierListEntry,
 } from '../types/lol';
 
-// WeakMap evita reutilizar inferencias entre datasets/parches que comparten ids.
-const lanesCache = new WeakMap<ChampionData, Lane[]>();
-const traitsCache = new WeakMap<ChampionData, ChampTrait[]>();
+export interface ChampionAnalysis {
+  readonly lanes: readonly Lane[];
+  readonly traits: readonly ChampTrait[];
+  readonly threat: Readonly<LaneThreatProfile>;
+}
+
+// La identidad del objeto ChampionData separa snapshots distintos del mismo parche.
+const championAnalysisCache = new WeakMap<ChampionData, ChampionAnalysis>();
+const patchAnalysisCache = new WeakMap<PatchDataset, ReadonlyMap<string, ChampionAnalysis>>();
+
+function getChampionAnalysis(champ: ChampionData): ChampionAnalysis {
+  const cached = championAnalysisCache.get(champ);
+  if (cached) return cached;
+
+  const traits = Object.freeze(computeTraits(champ));
+  const analysis: ChampionAnalysis = Object.freeze({
+    lanes: Object.freeze(computeLanes(champ)),
+    traits,
+    threat: Object.freeze(computeLaneThreatProfile(champ, traits)),
+  });
+  championAnalysisCache.set(champ, analysis);
+  return analysis;
+}
+
+/** Precarga un índice id -> análisis para todas las consultas del mismo parche. */
+export function getPatchChampionAnalysis(
+  dataset: PatchDataset,
+): ReadonlyMap<string, ChampionAnalysis> {
+  const cached = patchAnalysisCache.get(dataset);
+  if (cached) return cached;
+
+  const analysisById = new Map(
+    dataset.champions.map((champ) => [champ.id, getChampionAnalysis(champ)]),
+  );
+  patchAnalysisCache.set(dataset, analysisById);
+  return analysisById;
+}
 
 export function inferTraits(champ: ChampionData): ChampTrait[] {
-  const cachedTraits = traitsCache.get(champ);
-  if (cachedTraits) return [...cachedTraits];
-
-  const traits = [...computeTraits(champ)];
-  traitsCache.set(champ, traits);
-  return [...traits];
+  return [...getChampionAnalysis(champ).traits];
 }
 
 function computeTraits(champ: ChampionData): ChampTrait[] {
@@ -64,13 +93,7 @@ function computeTraits(champ: ChampionData): ChampTrait[] {
 }
 
 export function inferLanes(champ: ChampionData): Lane[] {
-  const cachedLanes = lanesCache.get(champ);
-  // Copia defensiva: el caller puede mutar el resultado sin envenenar la caché.
-  if (cachedLanes) return [...cachedLanes];
-
-  const lanes = computeLanes(champ);
-  lanesCache.set(champ, lanes);
-  return [...lanes];
+  return [...getChampionAnalysis(champ).lanes];
 }
 
 function computeLanes(champ: ChampionData): Lane[] {
@@ -1087,7 +1110,13 @@ export function getPatchTierList(
 }
 
 export function getLaneThreatProfile(enemy: ChampionData): LaneThreatProfile {
-  const traits = inferTraits(enemy);
+  return { ...getChampionAnalysis(enemy).threat };
+}
+
+function computeLaneThreatProfile(
+  enemy: ChampionData,
+  traits: readonly ChampTrait[],
+): LaneThreatProfile {
   let score = 38;
 
   if (traits.includes('heavyHeal')) score += 14;
