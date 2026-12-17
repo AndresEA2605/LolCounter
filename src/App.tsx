@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, CloudOff, HelpCircle, Menu, Moon, RefreshCw, Shield, SlidersHorizontal, Sparkles, Sun, Swords, Wrench, X } from 'lucide-react';
 import { CounterListPanel } from './components/CounterListPanel';
 import { InGameBuildPanel } from './components/InGameBuildPanel';
 import { formatRelativeTime, getUiText, type Lang } from './i18n/translations';
-import { checkForNewPatch, loadPatchDataset } from './services/ddragon';
-import type { ChampionData, PatchDataset } from './types/lol';
+import { usePatchDataset } from './hooks/usePatchDataset';
+import type { ChampionData } from './types/lol';
 
 type ActiveTab = 'counters' | 'build';
 type ThemeMode = 'light' | 'dark';
@@ -51,20 +51,19 @@ export function App() {
   const [theme, setTheme] = useState<ThemeMode>(getInitialTheme);
   const [lang, setLang] = useState<Lang>(getInitialLang);
   const [showGuides, setShowGuides] = useState<boolean>(getInitialGuides);
-  const [dataset, setDataset] = useState<PatchDataset | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [syncing, setSyncing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [syncWarning, setSyncWarning] = useState<string | null>(null);
+  const {
+    dataset,
+    loading,
+    syncing,
+    error,
+    warning: syncWarning,
+    refresh,
+    checkForUpdates,
+  } = usePatchDataset();
   const [autoUpdateBanner, setAutoUpdateBanner] = useState<string | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const settingsRef = useRef<HTMLDivElement>(null);
-  const datasetRef = useRef<PatchDataset | null>(null);
-
-  useEffect(() => {
-    datasetRef.current = dataset;
-  }, [dataset]);
 
   useEffect(() => {
     const onOutsideClick = (event: MouseEvent) => {
@@ -82,35 +81,6 @@ export function App() {
   const [myChampion, setMyChampion] = useState<ChampionData | null>(null);
 
   const t = getUiText(lang);
-
-  const applyDataset = useCallback((data: PatchDataset) => {
-    setDataset(data);
-    setError(null);
-    setSyncWarning(null);
-  }, []);
-
-  const syncPatch = useCallback(
-    async (force = false) => {
-      try {
-        if (force) setSyncing(true);
-        const data = await loadPatchDataset(force);
-        applyDataset(data);
-      } catch (err) {
-        const message =
-          err instanceof Error ? err.message : 'No se pudo conectar con Riot Data Dragon.';
-        if (datasetRef.current) {
-          // Hay datos válidos en pantalla: no se rompe la UI, solo se avisa.
-          setSyncWarning(message);
-        } else {
-          setError(message);
-        }
-      } finally {
-        setLoading(false);
-        setSyncing(false);
-      }
-    },
-    [applyDataset],
-  );
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -150,36 +120,14 @@ export function App() {
     }
   }, [showGuides]);
 
-  // Carga inicial: única vía de entrada de datos (promesa encadenada, sin
-  // setState síncrono dentro del efecto). syncPatch se reserva para refrescos.
-  useEffect(() => {
-    let active = true;
-    loadPatchDataset(false)
-      .then((data) => {
-        if (active) applyDataset(data);
-      })
-      .catch((err: unknown) => {
-        if (active && !datasetRef.current) {
-          setError(err instanceof Error ? err.message : 'No se pudo conectar con Riot Data Dragon.');
-        }
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [applyDataset]);
-
   // Automatic background patch detection & adaptation
   useEffect(() => {
     if (!dataset) return;
     let active = true;
 
     const verifyLatest = async () => {
-      const updated = await checkForNewPatch(dataset.version);
+      const updated = await checkForUpdates();
       if (active && updated && updated.version !== dataset.version) {
-        setDataset(updated);
         setMyChampion((prev) => (prev ? updated.championsById[prev.id] ?? prev : null));
         setEnemyChampion((prev) => (prev ? updated.championsById[prev.id] ?? prev : null));
         setEnemyTeam((prev) => prev.map((c) => updated.championsById[c.id] ?? c));
@@ -197,7 +145,7 @@ export function App() {
       clearInterval(interval);
       window.removeEventListener('focus', onFocus);
     };
-  }, [dataset]);
+  }, [dataset, checkForUpdates]);
 
   const handleOpenBuildWithCounter = (myChamp: ChampionData, enemyChamp: ChampionData) => {
     setMyChampion(myChamp);
@@ -404,7 +352,7 @@ export function App() {
                 type="button"
                 className="soft-tile"
                 onClick={() => {
-                  void syncPatch(true);
+                  void refresh(true);
                   setSettingsOpen(false);
                 }}
                 disabled={syncing || loading}
@@ -512,7 +460,7 @@ export function App() {
           <button
             type="button"
             className="secondary-pill-btn"
-            onClick={() => void syncPatch(true)}
+            onClick={() => void refresh(true)}
             disabled={syncing}
             style={{ flexShrink: 0 }}
           >
@@ -575,7 +523,7 @@ export function App() {
           <button
             type="button"
             className="primary-cta"
-            onClick={() => void syncPatch(true)}
+            onClick={() => void refresh(true)}
           >
             {t.retryConnection}
           </button>
@@ -692,7 +640,7 @@ export function App() {
               <button
                 type="button"
                 onClick={() => {
-                  void syncPatch(true);
+                  void refresh(true);
                   setMobileMenuOpen(false);
                 }}
                 disabled={syncing || loading}
