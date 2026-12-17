@@ -104,7 +104,7 @@ export function CounterListPanel({
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
       {/* Picker Card */}
       {!enemyChampion && (
-      <section className="surface-card" style={{ padding: 20 }}>
+      <section className="surface-card counter-picker-empty-card" style={{ padding: 20 }}>
         <GuideBubble
           show={showGuides}
           tone="violet"

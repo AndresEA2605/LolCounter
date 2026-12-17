@@ -114,7 +114,7 @@ export function ChampionPicker({
   const labelColor = accentColor === 'mint' ? 'var(--accent-mint)' : 'var(--accent-violet)';
 
   return (
-    <div ref={containerRef} style={{ position: 'relative' }}>
+    <div ref={containerRef} style={{ position: 'relative', zIndex: open ? 70 : 'auto' }}>
       <label
         style={{
           display: 'block',
