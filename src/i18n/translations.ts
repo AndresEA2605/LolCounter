@@ -33,7 +33,7 @@ export const UI_TEXT = {
     laneSupport: 'Soporte',
     curatedMatchup: 'Matchup clave',
     metaEngine: 'Motor meta',
-    laneAdvantage: 'Ventaja en línea',
+    laneAdvantage: 'Ventaja estimada',
     viewCounterBuild: 'Ver Counter Build',
     inGameTitle: 'Build Counter en Partida',
     inGameSubtitle: 'Objetos óptimos del parche {version} para ganar tu enfrentamiento.',
@@ -59,7 +59,9 @@ export const UI_TEXT = {
     gold: 'oro',
     tierListTitle: 'Tier List del Parche',
     tierListSub:
-      'Clasificación adaptada automáticamente al parche {version} combinando meta curado y estadísticas base.',
+      'Clasificación estimada por el motor local del parche {version} (meta curado + estadísticas base). No son win-rates medidos.',
+    tierListDisclaimer:
+      'Orden local · sin win-rates de Riot. Para stats reales usa los enlaces de OP.GG.',
     seeCounters: 'Ver Counters',
     useAsMine: 'Usar en Partida',
     noSearchMatch: 'No se encontró ningún campeón con "{query}".',
@@ -80,6 +82,22 @@ export const UI_TEXT = {
     enemiesLeft: 'faltan',
     enemyTeamName: 'Equipo Enemigo',
     enemiesLabel: 'Enemigos',
+    close: 'Cerrar',
+    dataUpdated: 'Datos de',
+    updatedAgo: 'actualizado {time}',
+    offlineBadge: 'Sin conexión',
+    offlineBanner:
+      'Sin conexión a Riot Data Dragon: muestramos la caché del parche {version}.',
+    syncFailedBanner:
+      'No se pudo actualizar; sigues viendo el parche {version}. Reintentaremos solos.',
+    opggUnavailable:
+      'OP.GG no responde ahora mismo; la lista muestra el motor local del parche.',
+    consultingOpgg: 'OP.GG consultado en {lane}',
+    noCountersInLane:
+      'No hay counters guardados para {champion} en {lane}. Prueba con otra línea o pulsa "Todas".',
+    laneAdvantageHint:
+      'Índice estimado por el motor (no es un win-rate medido)',
+    sourceLabel: 'Fuente',
   },
   en: {
     appSubtitle: 'Who is the counter? · Current Meta',
@@ -111,7 +129,7 @@ export const UI_TEXT = {
     laneSupport: 'Support',
     curatedMatchup: 'Key matchup',
     metaEngine: 'Meta engine',
-    laneAdvantage: 'Lane advantage',
+    laneAdvantage: 'Estimated advantage',
     viewCounterBuild: 'View Counter Build',
     inGameTitle: 'In-Game Counter Build',
     inGameSubtitle: 'Optimal items for patch {version} to win your matchup.',
@@ -137,7 +155,9 @@ export const UI_TEXT = {
     gold: 'gold',
     tierListTitle: 'Patch Tier List',
     tierListSub:
-      'Automatically adapted to patch {version} combining curated meta profiles and champion base stats.',
+      'Local engine estimate for patch {version} (curated meta + base stats). These are not measured win rates.',
+    tierListDisclaimer:
+      'Local ordering · no Riot win rates. Use the OP.GG links for real stats.',
     seeCounters: 'See Counters',
     useAsMine: 'Use in Match',
     noSearchMatch: 'No champion found matching "{query}".',
@@ -158,11 +178,49 @@ export const UI_TEXT = {
     enemiesLeft: 'left',
     enemyTeamName: 'Enemy Team',
     enemiesLabel: 'Enemies',
+    close: 'Close',
+    dataUpdated: 'Data from',
+    updatedAgo: 'updated {time}',
+    offlineBadge: 'Offline',
+    offlineBanner:
+      'No connection to Riot Data Dragon: showing the cached patch {version} data.',
+    syncFailedBanner:
+      'Could not update; you are still viewing patch {version}. We will retry automatically.',
+    opggUnavailable:
+      'OP.GG is not responding right now; this list is powered by the local patch engine.',
+    consultingOpgg: 'OP.GG queried for {lane}',
+    noCountersInLane:
+      'No saved counters for {champion} in {lane}. Try another lane or tap "All".',
+    laneAdvantageHint:
+      'Estimated by the engine (not a measured win rate)',
+    sourceLabel: 'Source',
   },
 } as const;
 
 export function getUiText(lang: Lang | null | undefined) {
   return lang === 'en' ? UI_TEXT.en : UI_TEXT.es;
+}
+
+const MINUTE = 60 * 1000;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+
+/** "hace 12 min" / "12 min ago" — usado para mostrar la frescura real de los datos. */
+export function formatRelativeTime(ts: number, lang: Lang): string {
+  const diff = Math.max(0, Date.now() - ts);
+  const rtf = new Intl.RelativeTimeFormat(lang === 'en' ? 'en' : 'es', { numeric: 'auto' });
+  if (diff < MINUTE) return lang === 'en' ? 'just now' : 'ahora mismo';
+  if (diff < HOUR) return rtf.format(-Math.round(diff / MINUTE), 'minute');
+  if (diff < DAY) return rtf.format(-Math.round(diff / HOUR), 'hour');
+  return rtf.format(-Math.round(diff / DAY), 'day');
+}
+
+/** Rango de frescura para decidir cómo pintar el badge de datos. */
+export function datasetFreshness(fetchedAt: number): 'fresh' | 'aging' | 'stale' {
+  const age = Date.now() - fetchedAt;
+  if (age < 6 * HOUR) return 'fresh';
+  if (age < 3 * DAY) return 'aging';
+  return 'stale';
 }
 
 const TAG_LABELS_ES: Record<ChampionTag, string> = {

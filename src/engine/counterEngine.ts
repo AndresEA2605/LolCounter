@@ -409,6 +409,10 @@ export function getTeamCounterBuild(
     validEnemies.length > 1
       ? `el equipo enemigo (${validEnemies.map((e) => e.nameEs).join(', ')})`
       : primaryEnemy.nameEs;
+  const targetLabelEn =
+    validEnemies.length > 1
+      ? `the enemy team (${validEnemies.map((e) => e.nameEn).join(', ')})`
+      : primaryEnemy.nameEn;
 
   // 1. Boots selection
   let bootsRec: BuildItemRecommendation | null = null;
@@ -422,6 +426,9 @@ export function getTeamCounterBuild(
         reasonEs: enemyHasHeavyCC
           ? `Tenacidad y resistencia mágica clave contra el CC y daño mágico de ${targetLabel}.`
           : `Mitiga el alto porcentaje de daño mágico (${apPct}% AP) de ${targetLabel}.`,
+        reasonEn: enemyHasHeavyCC
+          ? `Tenacity and magic resistance are key against ${targetLabelEn}'s CC and magic damage.`
+          : `Mitigates ${targetLabelEn}'s high magic damage share (${apPct}% AP).`,
       };
     }
   } else if (
@@ -437,6 +444,7 @@ export function getTeamCounterBuild(
         category: 'boots',
         priority: 1,
         reasonEs: `Reduce el daño de ataques básicos y presión física (${adPct}% AD) frente a ${targetLabel}.`,
+        reasonEn: `Cuts basic attack damage and physical pressure (${adPct}% AD) against ${targetLabelEn}.`,
       };
     }
   }
@@ -454,6 +462,7 @@ export function getTeamCounterBuild(
         category: 'boots',
         priority: 1,
         reasonEs: 'Botas ofensivas estándar para maximizar tu ritmo de pelea.',
+        reasonEn: 'Standard offensive boots to maximize your combat tempo.',
       };
     }
   }
@@ -467,10 +476,11 @@ export function getTeamCounterBuild(
     item: ItemData | null,
     category: BuildItemRecommendation['category'],
     reasonEs: string,
+    reasonEn?: string,
   ) => {
     if (!item || usedIds.has(item.id)) return;
     usedIds.add(item.id);
-    list.push({ item, category, priority: list.length + 1, reasonEs });
+    list.push({ item, category, priority: list.length + 1, reasonEs, reasonEn });
   };
 
   if (enemyIsHeavyHeal) {
@@ -481,6 +491,7 @@ export function getTeamCounterBuild(
           findItem(dataset, ['3075', '3076'], ['Thornmail', 'Malla de Espinas', 'Bramble']),
           'anti-counter',
           `Aplica Heridas Graves cuando los atacantes rápidos de ${targetLabel} te peguen básicos.`,
+          `Applies Grievous Wounds when ${targetLabelEn}'s fast attackers hit you with basic attacks.`,
         );
       }
     } else if (myClass === 'AP_MAGE' || myClass === 'AP_ASSASSIN' || myClass === 'ENCHANTER') {
@@ -489,6 +500,7 @@ export function getTeamCounterBuild(
         findItem(dataset, ['3916', '3165'], ['Oblivion Orb', 'Orbe del Olvido', 'Morellonomicon']),
         'anti-counter',
         `Quédate con Orbe del Olvido (800 oro) tras tu 1.º ítem: da el mismo 40% de cortacuras sin malgastar oro.`,
+        `Sit on Oblivion Orb (800 gold) after your 1st item: it gives the same 40% anti-heal without wasting gold.`,
       );
     } else if (myClass === 'CRIT_MARKSMAN') {
       pushUnique(
@@ -496,6 +508,7 @@ export function getTeamCounterBuild(
         findItem(dataset, ['3033'], ['Mortal Reminder', 'Recordatorio Mortal']),
         'anti-counter',
         `En tiradores sí vale la pena terminarlo: te da penetración de armadura y Heridas Graves en un solo ítem.`,
+        `On marksmen it is worth finishing: armor penetration and Grievous Wounds in a single item.`,
       );
     } else {
       pushUnique(
@@ -503,6 +516,7 @@ export function getTeamCounterBuild(
         findItem(dataset, ['3123', '6609'], ["Executioner's Calling", 'Llamado del Verdugo', 'Chempunk']),
         'anti-counter',
         `Compra Llamado del Verdugo (800 oro) tras tu 1.º ítem y no lo termines hasta tener el inventario lleno.`,
+        `Buy Executioner's Calling (800 gold) after your 1st item and don't finish it until your inventory is full.`,
       );
     }
   }
@@ -514,6 +528,7 @@ export function getTeamCounterBuild(
         findItem(dataset, ['3036', '3153'], ["Lord Dominik's Regards", 'Recuerdos de Lord Dominik']),
         'anti-counter',
         `Penetración de armadura esencial para atravesar la frontline (${tankCount} tanque/s).`,
+        `Essential armor penetration to break through the frontline (${tankCount} tank(s)).`,
       );
     } else if (myClass === 'AD_BRUISER' || myClass === 'AD_ASSASSIN') {
       pushUnique(
@@ -521,6 +536,7 @@ export function getTeamCounterBuild(
         findItem(dataset, ['3071', '3153'], ['Black Cleaver', 'Cuchilla Oscura']),
         'anti-counter',
         `Tritura la armadura enemiga y te da vida + movilidad para peleas largas.`,
+        `Shreds enemy armor and gives you HP + mobility for extended fights.`,
       );
     } else if (myClass === 'AP_MAGE' || myClass === 'AP_ASSASSIN') {
       pushUnique(
@@ -528,6 +544,7 @@ export function getTeamCounterBuild(
         findItem(dataset, ['6653', '3135'], ["Liandry's Torment", 'Tormento de Liandry']),
         'anti-counter',
         `Quema vida máxima por segundo, ideal contra la frontline rival.`,
+        `Burns max health per second, ideal against the enemy frontline.`,
       );
     }
   }
@@ -539,6 +556,7 @@ export function getTeamCounterBuild(
         findItem(dataset, ['3157'], ["Zhonya's Hourglass", 'Reloj de Arena de Zhonya']),
         'anti-counter',
         `Su activa de estasis anula el combo explosivo de ${targetLabel}.`,
+        `Its stasis active nullifies ${targetLabelEn}'s burst combo.`,
       );
     } else if (teamIsHeavyAP && (myClass === 'AD_BRUISER' || myClass === 'AD_ASSASSIN' || myClass === 'CRIT_MARKSMAN')) {
       pushUnique(
@@ -546,6 +564,7 @@ export function getTeamCounterBuild(
         findItem(dataset, ['3156'], ['Maw of Malmortius', 'Fauces de Malmortius']),
         'anti-counter',
         `Escudo anti-magia salvavidas para sobrevivir al burst AP (${apPct}% AP).`,
+        `Lifesaving magic shield to survive AP burst (${apPct}% AP).`,
       );
     } else if (!teamIsHeavyAP && myClass === 'AD_BRUISER') {
       pushUnique(
@@ -553,6 +572,7 @@ export function getTeamCounterBuild(
         findItem(dataset, ['6333', '3053'], ["Death's Dance", 'Baile de la Muerte']),
         'anti-counter',
         `Convierte el daño físico explosivo (${adPct}% AD) en sangrado manejable.`,
+        `Converts physical burst (${adPct}% AD) into a manageable bleed.`,
       );
     } else if (myClass === 'TANK') {
       pushUnique(
@@ -564,6 +584,9 @@ export function getTeamCounterBuild(
         teamIsHeavyAP
           ? `Escudo mágico masivo para absorber el daño mágico enemigo.`
           : `Armadura pura y reducción de daño físico frente a ${targetLabel}.`,
+        teamIsHeavyAP
+          ? `Huge magic shield to absorb incoming magic damage.`
+          : `Pure armor and physical damage reduction against ${targetLabelEn}.`,
       );
     }
   }
@@ -575,6 +598,7 @@ export function getTeamCounterBuild(
         findItem(dataset, ['3143', '3110'], ["Randuin's Omen", 'Presagio de Randuin']),
         'anti-counter',
         `Reduce el daño de golpes críticos y velocidad de ataque rival.`,
+        `Reduces enemy critical strike damage and attack speed.`,
       );
     }
   }
@@ -589,46 +613,50 @@ export function getTeamCounterBuild(
       fallbackAnti,
       'anti-counter',
       `Te da defensa específica contra el perfil principal de ${targetLabel}.`,
+      `Gives you specific defense against ${targetLabelEn}'s main damage profile.`,
     );
   }
 
   // 3. Core items for myChampion's class
   const coreItems: BuildItemRecommendation[] = [];
-  const corePoolByClass: Record<BuildClass, Array<{ ids: string[]; terms: string[]; reason: string }>> = {
+  const corePoolByClass: Record<
+    BuildClass,
+    Array<{ ids: string[]; terms: string[]; reason: string; reasonEn: string }>
+  > = {
     AD_BRUISER: [
-      { ids: ['3078', '6610'], terms: ['Trinity Force', 'Sundered Sky'], reason: 'Núcleo de daño, vida y aceleración para duelos.' },
-      { ids: ['3053', '6333'], terms: ["Sterak's Gage", 'Guantelete de Sterak'], reason: 'Escudo y tenacidad para aguantar peleas en equipo.' },
-      { ids: ['3153', '3074'], terms: ['Blade of the Ruined King', 'Ravenous Hydra'], reason: 'Presión constante de daño sostenido y limpieza.' },
+      { ids: ['3078', '6610'], terms: ['Trinity Force', 'Sundered Sky'], reason: 'Núcleo de daño, vida y aceleración para duelos.', reasonEn: 'Damage, health and haste core for duels.' },
+      { ids: ['3053', '6333'], terms: ["Sterak's Gage", 'Guantelete de Sterak'], reason: 'Escudo y tenacidad para aguantar peleas en equipo.', reasonEn: 'Shield and tenacity to survive teamfights.' },
+      { ids: ['3153', '3074'], terms: ['Blade of the Ruined King', 'Ravenous Hydra'], reason: 'Presión constante de daño sostenido y limpieza.', reasonEn: 'Constant sustained damage and wave clear.' },
     ],
     AD_ASSASSIN: [
-      { ids: ['3142', '6692'], terms: ["Youmuu's Ghostblade", 'Eclipse'], reason: 'Letalidad y velocidad para rotar y castigar.' },
-      { ids: ['6694', '3814'], terms: ["Serylda's Grudge", 'Edge of Night'], reason: 'Penetración y utilidad para asegurar asesinatos.' },
-      { ids: ['6697', '3179'], terms: ['Hubris', 'Umbral Glaive'], reason: 'Snowball de daño físico explosivo.' },
+      { ids: ['3142', '6692'], terms: ["Youmuu's Ghostblade", 'Eclipse'], reason: 'Letalidad y velocidad para rotar y castigar.', reasonEn: 'Lethality and speed to rotate and punish.' },
+      { ids: ['6694', '3814'], terms: ["Serylda's Grudge", 'Edge of Night'], reason: 'Penetración y utilidad para asegurar asesinatos.', reasonEn: 'Penetration and utility to secure kills.' },
+      { ids: ['6697', '3179'], terms: ['Hubris', 'Umbral Glaive'], reason: 'Snowball de daño físico explosivo.', reasonEn: 'Explosive physical damage snowball.' },
     ],
     CRIT_MARKSMAN: [
-      { ids: ['3031', '6672', '3095'], terms: ['Stormrazor', 'Infinity Edge', 'Kraken Slayer'], reason: 'Tu pico principal de daño y movilidad en ataques básicos.' },
-      { ids: ['3046', '3087', '3085'], terms: ['Phantom Dancer', 'Statikk Shiv'], reason: 'Velocidad de ataque y movilidad para mantener distancia segura.' },
-      { ids: ['3072', '3032'], terms: ['Bloodthirster', 'Yun Tal'], reason: 'Sustento y daño continuo en peleas largas.' },
+      { ids: ['3031', '6672', '3095'], terms: ['Stormrazor', 'Infinity Edge', 'Kraken Slayer'], reason: 'Tu pico principal de daño y movilidad en ataques básicos.', reasonEn: 'Your main damage spike and basic attack mobility.' },
+      { ids: ['3046', '3087', '3085'], terms: ['Phantom Dancer', 'Statikk Shiv'], reason: 'Velocidad de ataque y movilidad para mantener distancia segura.', reasonEn: 'Attack speed and mobility to keep safe distance.' },
+      { ids: ['3072', '3032'], terms: ['Bloodthirster', 'Yun Tal'], reason: 'Sustento y daño continuo en peleas largas.', reasonEn: 'Sustain and consistent damage in long fights.' },
     ],
     AP_MAGE: [
-      { ids: ['6655', '3089'], terms: ["Luden's Echo", 'Rabadon'], reason: 'Maná, aceleración y poder de habilidad para dominar la línea.' },
-      { ids: ['4645', '3116'], terms: ['Shadowflame', 'Rylai'], reason: 'Penetración mágica plana para borrar objetivos frágiles.' },
-      { ids: ['3089', '3135'], terms: ["Rabadon's Deathcap", 'Void Staff'], reason: 'Escalado masivo de daño mágico hacia el final de la partida.' },
+      { ids: ['6655', '3089'], terms: ["Luden's Echo", 'Rabadon'], reason: 'Maná, aceleración y poder de habilidad para dominar la línea.', reasonEn: 'Mana, ability haste and power to dominate lane.' },
+      { ids: ['4645', '3116'], terms: ['Shadowflame', 'Rylai'], reason: 'Penetración mágica plana para borrar objetivos frágiles.', reasonEn: 'Flat magic penetration to delete squishy targets.' },
+      { ids: ['3089', '3135'], terms: ["Rabadon's Deathcap", 'Void Staff'], reason: 'Escalado masivo de daño mágico hacia el final de la partida.', reasonEn: 'Massive magic damage scaling for the late game.' },
     ],
     AP_ASSASSIN: [
-      { ids: ['3152', '4646'], terms: ['Hextech Rocketbelt', 'Stormsurge'], reason: 'Movilidad y daño explosivo para entrar al objetivo prioritario.' },
-      { ids: ['3100', '4645'], terms: ['Lich Bane', 'Shadowflame'], reason: 'Amplifica tu combo de habilidades + ataque básico.' },
-      { ids: ['3089', '3135'], terms: ["Rabadon's Deathcap"], reason: 'Asegura eliminar al instante a objetivos prioritarios.' },
+      { ids: ['3152', '4646'], terms: ['Hextech Rocketbelt', 'Stormsurge'], reason: 'Movilidad y daño explosivo para entrar al objetivo prioritario.', reasonEn: 'Mobility and burst to dive your priority target.' },
+      { ids: ['3100', '4645'], terms: ['Lich Bane', 'Shadowflame'], reason: 'Amplifica tu combo de habilidades + ataque básico.', reasonEn: 'Amplifies your spell combo plus auto attack.' },
+      { ids: ['3089', '3135'], terms: ["Rabadon's Deathcap"], reason: 'Asegura eliminar al instante a objetivos prioritarios.', reasonEn: 'Secures instant kills on priority targets.' },
     ],
     TANK: [
-      { ids: ['3068', '6662'], terms: ['Sunfire Aegis', 'Iceborn Gauntlet'], reason: 'Limpieza de oleadas y daño constante en cuerpo a cuerpo.' },
-      { ids: ['3084', '3083'], terms: ['Protoplasm Harness', 'Heartsteel', 'Warmog'], reason: 'Aguante masivo y salvavidas cuando bajas de vida en teamfight.' },
-      { ids: ['3742', '6665'], terms: ["Dead Man's Plate", "Jak'Sho"], reason: 'Armadura, resistencia mágica y velocidad por el mapa.' },
+      { ids: ['3068', '6662'], terms: ['Sunfire Aegis', 'Iceborn Gauntlet'], reason: 'Limpieza de oleadas y daño constante en cuerpo a cuerpo.', reasonEn: 'Wave clear and constant melee damage.' },
+      { ids: ['3084', '3083'], terms: ['Protoplasm Harness', 'Heartsteel', 'Warmog'], reason: 'Aguante masivo y salvavidas cuando bajas de vida en teamfight.', reasonEn: 'Massive health and a safety net when you drop low in teamfights.' },
+      { ids: ['3742', '6665'], terms: ["Dead Man's Plate", "Jak'Sho"], reason: 'Armadura, resistencia mágica y velocidad por el mapa.', reasonEn: 'Armor, magic resist and map movement speed.' },
     ],
     ENCHANTER: [
-      { ids: ['3504', '6617'], terms: ['Bandlepipes', 'Ardent Censer', 'Moonstone Renewer'], reason: 'Potencia a tu equipo con utilidad, curaciones o aura de ataque.' },
-      { ids: ['3222', '3107'], terms: ['Redemption', 'Mikael'], reason: 'Utilidad grupal para salvar al equipo de iniciaciones.' },
-      { ids: ['2065'], terms: ["Shurelya's Battlesong", 'Shurelya'], reason: 'Velocidad de movimiento para reposicionar al equipo.' },
+      { ids: ['3504', '6617'], terms: ['Bandlepipes', 'Ardent Censer', 'Moonstone Renewer'], reason: 'Potencia a tu equipo con utilidad, curaciones o aura de ataque.', reasonEn: 'Empowers your team with utility, healing or an attack aura.' },
+      { ids: ['3222', '3107'], terms: ['Redemption', 'Mikael'], reason: 'Utilidad grupal para salvar al equipo de iniciaciones.', reasonEn: 'Team utility to save allies from engagements.' },
+      { ids: ['2065'], terms: ["Shurelya's Battlesong", 'Shurelya'], reason: 'Velocidad de movimiento para reposicionar al equipo.', reasonEn: 'Movement speed to reposition your team.' },
     ],
   };
 
@@ -638,6 +666,7 @@ export function getTeamCounterBuild(
       findItem(dataset, entry.ids, entry.terms),
       'core',
       entry.reason,
+      entry.reasonEn,
     );
   }
 
@@ -649,6 +678,7 @@ export function getTeamCounterBuild(
       findItem(dataset, ['3026'], ['Guardian Angel', 'Ángel Guardián']),
       'situational',
       'Segunda vida crucial para peleas decisivas en objetivos.',
+      'Crucial second life for decisive objective fights.',
     );
   }
   if (enemyHasHeavyCC && (myClass === 'CRIT_MARKSMAN' || myClass === 'AD_BRUISER')) {
@@ -657,6 +687,7 @@ export function getTeamCounterBuild(
       findItem(dataset, ['3139'], ['Mercurial Scimitar', 'Cimitarra Mercurial']),
       'situational',
       `Limpia el control de masas clave enemigo.`,
+      `Cleanses the key enemy crowd control.`,
     );
   } else if (myClass === 'AP_MAGE' || myClass === 'AP_ASSASSIN') {
     pushUnique(
@@ -664,6 +695,7 @@ export function getTeamCounterBuild(
       findItem(dataset, ['3102'], ["Banshee's Veil", 'Velo de la Banshee']),
       'situational',
       `Bloquea la primera habilidad clave enemiga.`,
+      `Blocks the first key enemy spell.`,
     );
   }
 
@@ -772,7 +804,7 @@ export function getTeamCounterBuild(
       'Boots',
       bootsRec.item,
       bootsRec.reasonEs,
-      bootsRec.reasonEs,
+      bootsRec.reasonEn ?? bootsRec.reasonEs,
       true,
     );
   }
@@ -784,7 +816,7 @@ export function getTeamCounterBuild(
       '1st Item',
       coreItems[0].item,
       coreItems[0].reasonEs,
-      coreItems[0].reasonEs,
+      coreItems[0].reasonEn ?? coreItems[0].reasonEs,
       false,
     );
   }
@@ -821,7 +853,7 @@ export function getTeamCounterBuild(
       '2nd Item',
       nonAntiHealCounter.item,
       nonAntiHealCounter.reasonEs,
-      nonAntiHealCounter.reasonEs,
+      nonAntiHealCounter.reasonEn ?? nonAntiHealCounter.reasonEs,
       true,
     );
   }
@@ -844,7 +876,7 @@ export function getTeamCounterBuild(
       stageLabelsEn[nextIdx],
       rec.item,
       rec.reasonEs,
-      rec.reasonEs,
+      rec.reasonEn ?? rec.reasonEs,
       rec.category === 'anti-counter' || rec.category === 'situational',
     );
     nextIdx += 1;

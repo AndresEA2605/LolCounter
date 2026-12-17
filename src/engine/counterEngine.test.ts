@@ -36,6 +36,40 @@ function dataset(champions: ChampionData[]): PatchDataset {
   };
 }
 
+function item(id: string, nameEn: string, goldTotal: number): ItemData {
+  return {
+    id,
+    nameEs: nameEn,
+    nameEn,
+    plaintextEs: '',
+    goldTotal,
+    purchasable: true,
+    tags: [],
+    stats: {},
+    maps: { '11': true },
+    imageUrl: `/item/${id}.png`,
+  };
+}
+
+/** Ítems mínimos para que el motor produzca un orden de compra completo (AP vs curación). */
+function withMageItems(data: PatchDataset): PatchDataset {
+  const items = [
+    item('1056', "Doran's Ring", 400),
+    item('3111', "Mercury's Treads", 1100),
+    item('6655', "Luden's Echo", 2800),
+    item('3916', 'Oblivion Orb', 800),
+    item('4645', 'Shadowflame', 3200),
+    item('3089', "Rabadon's Deathcap", 3600),
+    item('3102', "Banshee's Veil", 3000),
+    item('3802', 'Lost Chapter', 1300),
+  ];
+  return {
+    ...data,
+    items,
+    itemsById: Object.fromEntries(items.map((it) => [it.id, it])),
+  };
+}
+
 describe('counterEngine', () => {
   it('uses curated counters before archetype recommendations', () => {
     const aatrox = champion('Aatrox', 'Aatrox', ['Fighter'], 8, 3);
@@ -144,12 +178,39 @@ describe('counterEngine', () => {
   it('never recommends rushing anti-heal on 1st recall against heavy heal enemies', () => {
     const lux = champion('Lux', 'Lux', ['Mage'], 2, 9);
     const sylas = champion('Sylas', 'Sylas', ['Mage', 'Assassin'], 3, 8);
-    const data = dataset([lux, sylas]);
+    const data = withMageItems(dataset([lux, sylas]));
 
     const build = getTeamCounterBuild(lux, [sylas], data);
+    const antiHealIds = ['3916', '3123', '3076', '3165', '6609', '3033'];
     const firstRecall = build.orderedBuild.find((s) => s.stageEs === '1.º Back');
-    expect(firstRecall).toBeUndefined();
+
+    // El primer regreso nunca debe ser cortacuras: si hay paso, tiene que ser otro objeto.
+    if (firstRecall) {
+      expect(antiHealIds).not.toContain(firstRecall.item.id);
+    }
+    // El cortacuras barato sí aparece, pero después del 1.º ítem.
+    const antiHealStep = build.orderedBuild.find((s) => antiHealIds.includes(s.item.id));
+    expect(antiHealStep).toBeDefined();
+    expect(antiHealStep?.stepNumber).toBeGreaterThan(2);
     expect(build.gameplanEs.early).toContain('No compres cortacuras en tu primer back');
+  });
+
+  it('ships native English reasons for every build step (no Spanish leaks into the EN UI)', () => {
+    const lux = champion('Lux', 'Lux', ['Mage'], 2, 9);
+    const sylas = champion('Sylas', 'Sylas', ['Mage', 'Assassin'], 3, 8);
+    const data = withMageItems(dataset([lux, sylas]));
+
+    const build = getCounterBuild(lux, sylas, data);
+
+    expect(build.orderedBuild.length).toBeGreaterThanOrEqual(5);
+    for (const step of build.orderedBuild) {
+      expect(step.reasonEn, `paso "${step.stageEn}" sin traducción`).toBeTruthy();
+      if (/[áéíóúñ¿¡]/.test(step.reasonEs)) {
+        expect(step.reasonEn, `paso "${step.stageEn}" sigue en español`).not.toMatch(
+          /[áéíóúñ¿¡]/,
+        );
+      }
+    }
   });
 
   it('resuelve las líneas desde el mapa curado (fuente única de verdad)', () => {

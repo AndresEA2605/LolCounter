@@ -225,6 +225,38 @@ input {
   background: var(--accent-violet);
 }
 
+/* Frescura de los datos: la edad real del dataset descargado */
+.patch-badge-age {
+  color: var(--ink-muted);
+  font-weight: 600;
+  font-size: 0.7rem;
+  padding-left: 6px;
+  border-left: 1px solid var(--border-subtle);
+}
+
+.patch-badge.is-offline {
+  border-color: rgba(217, 119, 6, 0.45);
+  background: rgba(217, 119, 6, 0.1);
+  color: #b45309;
+}
+
+.patch-badge.is-offline .patch-dot {
+  background: #d97706;
+}
+
+.patch-badge.is-offline .patch-badge-age {
+  color: #b45309;
+  border-left-color: rgba(217, 119, 6, 0.35);
+}
+
+:root[data-theme='dark'] .patch-badge.is-offline {
+  color: #fbbf24;
+}
+
+:root[data-theme='dark'] .patch-badge.is-offline .patch-badge-age {
+  color: #fbbf24;
+}
+
 .icon-circle-btn {
   position: relative;
   display: inline-flex;
@@ -443,6 +475,12 @@ input::placeholder {
 .tier-A {
   background: var(--accent-mint-soft);
   color: var(--accent-mint-ink);
+}
+
+.tier-B {
+  background: var(--bg-soft);
+  color: var(--ink-secondary);
+  border: 1px solid var(--border-subtle);
 }
 
 /* Progress / Advantage Bar */
@@ -892,9 +930,18 @@ input::placeholder {
     height: 40px;
   }
 
-  .app-header .header-actions > .patch-badge,
+  /* El botón de ajustes vive en el drawer móvil; el badge de parche se mantiene
+     visible porque transporta la frescura de los datos. */
   .app-header .header-actions > .icon-circle-btn:not(.mobile-menu-trigger) {
     display: none;
+  }
+
+  .app-header .patch-badge-age:not(.patch-badge-offline) {
+    display: none;
+  }
+
+  .app-header .patch-badge {
+    padding: 5px 8px;
   }
 
   .mobile-menu-trigger {

@@ -91,6 +91,8 @@ export interface BuildItemRecommendation {
   category: 'boots' | 'anti-counter' | 'core' | 'situational';
   priority: number;
   reasonEs: string;
+  /** Traducción nativa; si falta, la UI recurre a localizeText(reasonEs). */
+  reasonEn?: string;
 }
 
 export interface OrderedBuildStep {

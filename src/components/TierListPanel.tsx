@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Award, ChevronDown, ChevronUp, Shield, Wrench } from 'lucide-react';
+import { Award, ChevronDown, ChevronUp, Info, Shield, Wrench } from 'lucide-react';
 import { getPatchTierList } from '../engine/counterEngine';
 import { formatChampionTag, UI_TEXT, type Lang } from '../i18n/translations';
 import type { ChampionData, Lane, PatchDataset, TierListEntry } from '../types/lol';
@@ -106,6 +106,7 @@ export function TierListPanel({
   const tierBadgeClass = (tier: TierListEntry['tier']) => {
     if (tier === 'S+') return 'tier-Splus';
     if (tier === 'S') return 'tier-S';
+    if (tier === 'B') return 'tier-B';
     return 'tier-A';
   };
 
@@ -137,6 +138,21 @@ export function TierListPanel({
             </h2>
             <p style={{ margin: '2px 0 0', fontSize: '0.82rem', color: 'var(--ink-secondary)', fontWeight: 500 }}>
               {t.tierListSub.replace('{version}', dataset.version)}
+            </p>
+            <p
+              style={{
+                margin: '4px 0 0',
+                fontSize: '0.72rem',
+                color: 'var(--ink-muted)',
+                fontWeight: 600,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 5,
+              }}
+              title={t.tierListDisclaimer}
+            >
+              <Info size={12} aria-hidden="true" />
+              {t.tierListDisclaimer}
             </p>
           </div>
         </div>

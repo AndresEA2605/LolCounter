@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, ChevronDown, ChevronUp, ShieldAlert, Sparkles } from 'lucide-react';
+import { AlertTriangle, ArrowRight, ChevronDown, ChevronUp, ShieldAlert, Sparkles } from 'lucide-react';
 import { getCountersForChampion, inferLanes } from '../engine/counterEngine';
 import { formatChampionTags, getUiText, type Lang } from '../i18n/translations';
 import { localizeText } from '../i18n/localize';
@@ -45,6 +45,7 @@ export function CounterListPanel({
   const [laneFilter, setLaneFilter] = useState<Lane | 'ALL'>('ALL');
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
   const [opggData, setOpggData] = useState<OpggCounterData | null>(null);
+  const [opggFailedKey, setOpggFailedKey] = useState<string | null>(null);
   const t = getUiText(lang);
 
   const laneLabels: Record<Lane | 'ALL', string> = {
@@ -61,23 +62,32 @@ export function CounterListPanel({
     return getCountersForChampion(enemyChampion, dataset, laneFilter);
   }, [enemyChampion, dataset, laneFilter]);
 
+  const opggQueryLane: Lane | 'ALL' =
+    laneFilter === 'ALL' ? (enemyChampion ? (inferLanes(enemyChampion)[0] ?? 'MID') : 'ALL') : laneFilter;
+  const opggRequestKey = enemyChampion
+    ? `${championToOpggSlug(enemyChampion.nameEn)}:${opggQueryLane}`
+    : '';
+  // El aviso de fallo solo aplica a la última petición hecha.
+  const opggFailed = opggFailedKey !== null && opggFailedKey === opggRequestKey;
+
   useEffect(() => {
     if (!enemyChampion) return;
     let active = true;
-    const opggLane = laneFilter === 'ALL'
-      ? (inferLanes(enemyChampion)[0] ?? 'MID')
-      : laneFilter;
-    fetchOpggCounters(enemyChampion.nameEn, opggLane)
+    const requestKey = opggRequestKey;
+    fetchOpggCounters(enemyChampion.nameEn, opggQueryLane)
       .then((data) => {
         if (active) setOpggData(data);
       })
       .catch(() => {
-        if (active) setOpggData(null);
+        if (active) {
+          setOpggData(null);
+          setOpggFailedKey(requestKey);
+        }
       });
     return () => {
       active = false;
     };
-  }, [enemyChampion, laneFilter]);
+  }, [enemyChampion, opggQueryLane, opggRequestKey]);
 
   const activeOpggData =
     enemyChampion && opggData?.championSlug === championToOpggSlug(enemyChampion.nameEn)
@@ -190,6 +200,36 @@ export function CounterListPanel({
                   : 'Filtra por tu línea o pulsa "Ver Counter Build" en el campeón que elijas'
               }
             />
+            <div
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                gap: '6px 14px',
+                fontSize: '0.72rem',
+                fontWeight: 600,
+                color: 'var(--ink-secondary)',
+              }}
+            >
+              {activeOpggData && (
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                  <span className="patch-dot" style={{ background: 'var(--accent-mint)' }} />
+                  {t.consultingOpgg.replace('{lane}', laneLabels[opggQueryLane] ?? laneLabels.ALL)}
+                </span>
+              )}
+              {opggFailed && !activeOpggData && (
+                <span
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: '#b45309' }}
+                  role="status"
+                >
+                  <AlertTriangle size={13} aria-hidden="true" />
+                  {t.opggUnavailable}
+                </span>
+              )}
+              <span title={t.laneAdvantageHint}>
+                {t.sourceLabel}: {t.curatedPriority}
+              </span>
+            </div>
             <div className="filter-pills-row">
               {LANE_OPTIONS.map((opt) => {
                 const isActive = laneFilter === opt.value;
@@ -210,6 +250,28 @@ export function CounterListPanel({
             </div>
           </div>
 
+          {counters.length === 0 ? (
+            <div
+              className="surface-card"
+              style={{
+                padding: '30px 20px',
+                textAlign: 'center',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: 10,
+                color: 'var(--ink-secondary)',
+              }}
+              role="status"
+            >
+              <ShieldAlert size={26} color="var(--accent-violet)" aria-hidden="true" />
+              <p style={{ margin: 0, fontSize: '0.9rem', fontWeight: 600, maxWidth: 460 }}>
+                {t.noCountersInLane
+                  .replace('{champion}', lang === 'en' ? enemyChampion.nameEn : enemyChampion.nameEs)
+                  .replace('{lane}', laneLabels[laneFilter])}
+              </p>
+            </div>
+          ) : (
           <div className="grid-counters">
             {counters.map((pick, index) => {
               const tierClass =
@@ -324,7 +386,7 @@ export function CounterListPanel({
                           <span className={`tier-badge ${tierClass}`}>{pick.tier}</span>
                         </div>
 
-                        <div style={{ marginTop: 10 }}>
+                        <div style={{ marginTop: 10 }} title={t.laneAdvantageHint}>
                           <div className="advantage-track">
                             <div
                               className="advantage-fill"
@@ -498,6 +560,7 @@ export function CounterListPanel({
               );
             })}
           </div>
+          )}
           </section>
         </div>
       ) : (

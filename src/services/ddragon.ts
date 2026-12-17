@@ -9,6 +9,8 @@ const DDRAGON_BASE = 'https://ddragon.leagueoflegends.com';
 const STORAGE_PREFIX = 'lol_counter_patch_v2_';
 const LATEST_VERSION_KEY = 'lol_counter_latest_version_v2';
 const VERSION_TTL_MS = 1000 * 60 * 60 * 4; // 4 hours
+const REQUEST_TIMEOUT_MS = 15_000; // una red lenta no debe colgar el spinner
+const VERSION_PROBE_MIN_INTERVAL_MS = 1000 * 60 * 5; // evita martillear versions.json en cada focus
 
 interface RawChampionResponse {
   data: Record<
@@ -108,7 +110,9 @@ export async function fetchLatestVersion(force = false): Promise<string> {
     }
   }
 
-  const res = await fetch(`${DDRAGON_BASE}/api/versions.json`);
+  const res = await fetch(`${DDRAGON_BASE}/api/versions.json`, {
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  });
   if (!res.ok) {
     throw new Error(`No se pudo consultar Data Dragon (${res.status})`);
   }
@@ -156,10 +160,10 @@ export async function loadPatchDataset(forceSync = false): Promise<PatchDataset>
     }
 
     const [champEsRes, champEnRes, itemEsRes, itemEnRes] = await Promise.all([
-      fetch(`${DDRAGON_BASE}/cdn/${version}/data/es_MX/champion.json`),
-      fetch(`${DDRAGON_BASE}/cdn/${version}/data/en_US/champion.json`),
-      fetch(`${DDRAGON_BASE}/cdn/${version}/data/es_MX/item.json`),
-      fetch(`${DDRAGON_BASE}/cdn/${version}/data/en_US/item.json`),
+      fetch(`${DDRAGON_BASE}/cdn/${version}/data/es_MX/champion.json`, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) }),
+      fetch(`${DDRAGON_BASE}/cdn/${version}/data/en_US/champion.json`, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) }),
+      fetch(`${DDRAGON_BASE}/cdn/${version}/data/es_MX/item.json`, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) }),
+      fetch(`${DDRAGON_BASE}/cdn/${version}/data/en_US/item.json`, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) }),
     ]);
 
     if (!champEsRes.ok || !champEnRes.ok || !itemEsRes.ok || !itemEnRes.ok) {
@@ -258,9 +262,14 @@ export async function loadPatchDataset(forceSync = false): Promise<PatchDataset>
   }
 }
 
+let lastVersionProbeAt = 0;
+
 export async function checkForNewPatch(
   currentVersion: string,
 ): Promise<PatchDataset | null> {
+  const now = Date.now();
+  if (now - lastVersionProbeAt < VERSION_PROBE_MIN_INTERVAL_MS) return null;
+  lastVersionProbeAt = now;
   try {
     const latest = await fetchLatestVersion(true);
     if (latest && latest !== currentVersion) {

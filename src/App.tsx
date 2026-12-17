@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { HelpCircle, Menu, Moon, RefreshCw, Shield, SlidersHorizontal, Sparkles, Sun, Swords, Wrench, X } from 'lucide-react';
+import { AlertTriangle, CloudOff, HelpCircle, Menu, Moon, RefreshCw, Shield, SlidersHorizontal, Sparkles, Sun, Swords, Wrench, X } from 'lucide-react';
 import { CounterListPanel } from './components/CounterListPanel';
 import { InGameBuildPanel } from './components/InGameBuildPanel';
-import { getUiText, type Lang } from './i18n/translations';
+import { formatRelativeTime, getUiText, type Lang } from './i18n/translations';
 import { checkForNewPatch, loadPatchDataset } from './services/ddragon';
 import type { ChampionData, PatchDataset } from './types/lol';
 
@@ -55,10 +55,16 @@ export function App() {
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [syncWarning, setSyncWarning] = useState<string | null>(null);
   const [autoUpdateBanner, setAutoUpdateBanner] = useState<string | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const settingsRef = useRef<HTMLDivElement>(null);
+  const datasetRef = useRef<PatchDataset | null>(null);
+
+  useEffect(() => {
+    datasetRef.current = dataset;
+  }, [dataset]);
 
   useEffect(() => {
     const onOutsideClick = (event: MouseEvent) => {
@@ -77,23 +83,34 @@ export function App() {
 
   const t = getUiText(lang);
 
-  const syncPatch = useCallback(async (force = false) => {
-    try {
-      if (force) setSyncing(true);
-      setError(null);
-      const data = await loadPatchDataset(force);
-      setDataset(data);
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'No se pudo conectar con Riot Data Dragon.',
-      );
-    } finally {
-      setLoading(false);
-      setSyncing(false);
-    }
+  const applyDataset = useCallback((data: PatchDataset) => {
+    setDataset(data);
+    setError(null);
+    setSyncWarning(null);
   }, []);
+
+  const syncPatch = useCallback(
+    async (force = false) => {
+      try {
+        if (force) setSyncing(true);
+        const data = await loadPatchDataset(force);
+        applyDataset(data);
+      } catch (err) {
+        const message =
+          err instanceof Error ? err.message : 'No se pudo conectar con Riot Data Dragon.';
+        if (datasetRef.current) {
+          // Hay datos válidos en pantalla: no se rompe la UI, solo se avisa.
+          setSyncWarning(message);
+        } else {
+          setError(message);
+        }
+      } finally {
+        setLoading(false);
+        setSyncing(false);
+      }
+    },
+    [applyDataset],
+  );
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -133,29 +150,26 @@ export function App() {
     }
   }, [showGuides]);
 
+  // Carga inicial: única vía de entrada de datos (promesa encadenada, sin
+  // setState síncrono dentro del efecto). syncPatch se reserva para refrescos.
   useEffect(() => {
     let active = true;
     loadPatchDataset(false)
       .then((data) => {
-        if (active) {
-          setDataset(data);
-          setLoading(false);
+        if (active) applyDataset(data);
+      })
+      .catch((err: unknown) => {
+        if (active && !datasetRef.current) {
+          setError(err instanceof Error ? err.message : 'No se pudo conectar con Riot Data Dragon.');
         }
       })
-      .catch((err) => {
-        if (active) {
-          setError(
-            err instanceof Error
-              ? err.message
-              : 'No se pudo conectar con Riot Data Dragon.',
-          );
-          setLoading(false);
-        }
+      .finally(() => {
+        if (active) setLoading(false);
       });
     return () => {
       active = false;
     };
-  }, []);
+  }, [applyDataset]);
 
   // Automatic background patch detection & adaptation
   useEffect(() => {
@@ -168,6 +182,7 @@ export function App() {
         setDataset(updated);
         setMyChampion((prev) => (prev ? updated.championsById[prev.id] ?? prev : null));
         setEnemyChampion((prev) => (prev ? updated.championsById[prev.id] ?? prev : null));
+        setEnemyTeam((prev) => prev.map((c) => updated.championsById[c.id] ?? c));
         setAutoUpdateBanner(updated.version);
       }
     };
@@ -258,10 +273,19 @@ export function App() {
 
         <div className="header-actions" ref={settingsRef} style={{ position: 'relative' }}>
           {dataset && (
-            <span className="patch-badge">
+            <span
+              className={`patch-badge ${dataset.isOfflineFallback ? 'is-offline' : ''}`}
+              title={`${t.dataUpdated} ${formatRelativeTime(dataset.fetchedAt, lang)}`}
+            >
               <span className="patch-dot" />
               <span>{dataset.version}</span>
-              {dataset.isOfflineFallback ? ` (${t.cached})` : ''}
+              <span
+                className={`patch-badge-age ${dataset.isOfflineFallback ? 'patch-badge-offline' : ''}`}
+              >
+                {dataset.isOfflineFallback
+                  ? t.offlineBadge
+                  : t.updatedAgo.replace('{time}', formatRelativeTime(dataset.fetchedAt, lang))}
+              </span>
             </span>
           )}
           <button
@@ -412,6 +436,8 @@ export function App() {
       {autoUpdateBanner && (
         <div
           className="surface-card"
+          role="status"
+          aria-live="polite"
           style={{
             marginBottom: 14,
             padding: '10px 16px',
@@ -440,7 +466,58 @@ export function App() {
               cursor: 'pointer',
             }}
           >
-            OK
+            {t.close}
+          </button>
+        </div>
+      )}
+
+      {/* Data status: offline cache or failed refresh (never blocks valid data) */}
+      {dataset && !autoUpdateBanner && (dataset.isOfflineFallback || syncWarning) && (
+        <div
+          className="surface-card data-status-banner"
+          role="status"
+          aria-live="polite"
+          style={{
+            marginBottom: 14,
+            padding: '10px 16px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 12,
+            background: 'var(--bg-soft)',
+            borderColor: 'var(--border-strong)',
+          }}
+        >
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 8,
+              fontSize: '0.82rem',
+              fontWeight: 600,
+              color: 'var(--ink-secondary)',
+            }}
+          >
+            {dataset.isOfflineFallback ? (
+              <CloudOff size={16} color="var(--accent-amber, #d97706)" aria-hidden="true" />
+            ) : (
+              <AlertTriangle size={16} color="var(--accent-amber, #d97706)" aria-hidden="true" />
+            )}
+            <span>
+              {dataset.isOfflineFallback
+                ? t.offlineBanner.replace('{version}', dataset.version)
+                : t.syncFailedBanner.replace('{version}', dataset.version)}
+            </span>
+          </span>
+          <button
+            type="button"
+            className="secondary-pill-btn"
+            onClick={() => void syncPatch(true)}
+            disabled={syncing}
+            style={{ flexShrink: 0 }}
+          >
+            <RefreshCw size={13} style={{ animation: syncing ? 'spin 1s linear infinite' : undefined }} />
+            <span>{syncing ? t.syncing : t.sync}</span>
           </button>
         </div>
       )}

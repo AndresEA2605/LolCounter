@@ -41,6 +41,7 @@ export function InGameBuildPanel({
 }: InGameBuildPanelProps) {
   const t = getUiText(lang);
   const [opggBuild, setOpggBuild] = useState<OpggBuildData | null>(null);
+  const [opggBuildFailedKey, setOpggBuildFailedKey] = useState<string | null>(null);
   const [pickTarget, setPickTarget] = useState<'me' | 'enemy'>(() =>
     myChampion ? 'enemy' : 'me',
   );
@@ -107,20 +108,28 @@ export function InGameBuildPanel({
     return buildOpggMatchupUrl(myChampion.nameEn, enemyTeam[0]?.nameEn, activeLane);
   }, [myChampion, enemyTeam, activeLane]);
 
+  const opggBuildRequestKey = myChampion ? `${myChampion.id}:${activeLane}` : '';
+  const opggBuildFailed =
+    opggBuildFailedKey !== null && opggBuildFailedKey === opggBuildRequestKey;
+
   useEffect(() => {
     if (!myChampion) return;
     let active = true;
+    const requestKey = opggBuildRequestKey;
     fetchOpggBuild(myChampion.nameEn, activeLane)
       .then((data) => {
         if (active) setOpggBuild(data);
       })
       .catch(() => {
-        if (active) setOpggBuild(null);
+        if (active) {
+          setOpggBuild(null);
+          setOpggBuildFailedKey(requestKey);
+        }
       });
     return () => {
       active = false;
     };
-  }, [myChampion, activeLane]);
+  }, [myChampion, activeLane, opggBuildRequestKey]);
 
   const filteredChampions = useMemo(() => {
     const q = normalizeSearchText(gridQuery);
@@ -839,6 +848,20 @@ export function InGameBuildPanel({
                   </a>
                 )}
               </div>
+
+              {opggBuildFailed && (
+                <p
+                  role="status"
+                  style={{
+                    margin: '8px 0 0',
+                    fontSize: '0.75rem',
+                    fontWeight: 600,
+                    color: '#b45309',
+                  }}
+                >
+                  {t.opggUnavailable}
+                </p>
+              )}
             </div>
 
             {/* Visual Quick Strip: 1 -> 2 -> 3 -> 4 -> 5 -> 6 */}

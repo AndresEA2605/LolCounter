@@ -27,6 +27,8 @@ export interface OpggBuildData {
 
 const CACHE_PREFIX = 'lol_counter_opgg_v1_';
 const CACHE_TTL_MS = 1000 * 60 * 60 * 6;
+const NEGATIVE_TTL_MS = 1000 * 60 * 3; // no martillear OP.GG si acaba de fallar
+const REQUEST_TIMEOUT_MS = 12_000;
 
 export function championToOpggSlug(value: string): string {
   const map: Record<string, string> = {
@@ -82,6 +84,47 @@ function writeCache<T>(key: string, data: T): void {
   }
 }
 
+/** Recuerda un fallo reciente para no repetir la petición en cada render/click. */
+function readNegativeCache(key: string): boolean {
+  try {
+    const raw = localStorage.getItem(`${CACHE_PREFIX}neg_${key}`);
+    if (!raw) return false;
+    return Date.now() - Number(raw) < NEGATIVE_TTL_MS;
+  } catch {
+    return false;
+  }
+}
+
+function writeNegativeCache(key: string): void {
+  try {
+    localStorage.setItem(`${CACHE_PREFIX}neg_${key}`, String(Date.now()));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function clearNegativeCache(key: string): void {
+  try {
+    localStorage.removeItem(`${CACHE_PREFIX}neg_${key}`);
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+/** Lanza ya con timeout para que un OP.GG colgado no deje el spinner eterno. */
+async function fetchOpggHtml(path: string): Promise<string> {
+  const response = await fetch(path, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+  if (!response.ok) throw new Error(`OP.GG no disponible (${response.status})`);
+  const html = await response.text();
+  // En producción el proxy de desarrollo no existe y el SPA devuelve su propio
+  // HTML con 200: sin esta comprobación devolveríamos una lista vacía fingiendo
+  // que "no hay counters".
+  if (!/op\.gg|__NEXT_DATA__|lol\/champions/i.test(html)) {
+    throw new Error('OP.GG no disponible en este entorno');
+  }
+  return html;
+}
+
 export async function fetchOpggCounters(
   enemyNameEn: string,
   lane: Lane | 'ALL',
@@ -91,11 +134,18 @@ export async function fetchOpggCounters(
   const cacheKey = `counters:${championSlug}:${opggLane}`;
   const cached = readCache<OpggCounterData>(cacheKey);
   if (cached) return cached;
+  if (readNegativeCache(cacheKey)) {
+    throw new Error('OP.GG no disponible (reintentando en unos minutos)');
+  }
 
   const sourceUrl = `https://www.op.gg/lol/champions/${championSlug}/counters/${opggLane}?region=global&type=ranked&tier=emerald_plus`;
-  const response = await fetch(`/api/opgg/counters/${championSlug}/${opggLane}`);
-  if (!response.ok) throw new Error(`OP.GG counters no disponibles (${response.status})`);
-  const html = await response.text();
+  let html: string;
+  try {
+    html = await fetchOpggHtml(`/api/opgg/counters/${championSlug}/${opggLane}`);
+  } catch (err) {
+    writeNegativeCache(cacheKey);
+    throw err;
+  }
 
   const candidates: OpggCounterCandidate[] = [];
   const anchorPattern = /\/lol\/champions\/([^/"'?]+)\/counters\/[^"'?\s]+/gi;
@@ -116,6 +166,12 @@ export async function fetchOpggCounters(
   }
 
   const patchMatch = html.match(/champion\/(\d{2}\.\d+\.\d+)/i);
+  // Una página sin ningún candidato no es "no hay counters": es un parseo roto.
+  if (candidates.length === 0) {
+    writeNegativeCache(cacheKey);
+    throw new Error('OP.GG cambió su formato; sin datos fiables');
+  }
+  clearNegativeCache(cacheKey);
   const data: OpggCounterData = {
     championSlug,
     lane,
@@ -137,11 +193,18 @@ export async function fetchOpggBuild(
   const cacheKey = `build:${championSlug}:${opggLane}`;
   const cached = readCache<OpggBuildData>(cacheKey);
   if (cached) return cached;
+  if (readNegativeCache(cacheKey)) {
+    throw new Error('OP.GG no disponible (reintentando en unos minutos)');
+  }
 
   const sourceUrl = `https://www.op.gg/lol/champions/${championSlug}/build/${opggLane}?region=global&type=ranked&tier=emerald_plus`;
-  const response = await fetch(`/api/opgg/build/${championSlug}/${opggLane}`);
-  if (!response.ok) throw new Error(`OP.GG build no disponible (${response.status})`);
-  const html = await response.text();
+  let html: string;
+  try {
+    html = await fetchOpggHtml(`/api/opgg/build/${championSlug}/${opggLane}`);
+  } catch (err) {
+    writeNegativeCache(cacheKey);
+    throw err;
+  }
 
   const itemIds: string[] = [];
   const itemNames: string[] = [];
@@ -159,6 +222,12 @@ export async function fetchOpggBuild(
       itemNames.push(name);
     }
   }
+
+  if (itemIds.length === 0) {
+    writeNegativeCache(cacheKey);
+    throw new Error('OP.GG cambió su formato; sin datos fiables');
+  }
+  clearNegativeCache(cacheKey);
 
   const data: OpggBuildData = {
     championSlug,
