@@ -81,8 +81,15 @@ export default defineConfig({
       output: {
         // React estable en su propio chunk: cambia el código de la app sin
         // invalidar la caché del framework en cada deploy.
-        manualChunks: {
-          react: ['react', 'react-dom', 'react/jsx-runtime'],
+        manualChunks(id) {
+          const normalizedId = id.replaceAll('\\', '/');
+          if (
+            normalizedId.includes('/node_modules/react/') ||
+            normalizedId.includes('/node_modules/react-dom/') ||
+            normalizedId.includes('/node_modules/scheduler/')
+          ) {
+            return 'react';
+          }
         },
       },
     },
