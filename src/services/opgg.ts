@@ -162,7 +162,7 @@ export function parseOpggTierHtml(html: string): OpggTierEntry[] {
 function buildOpggTierUrl(lane: Lane | 'ALL'): string {
   const params = new URLSearchParams({
     region: 'global',
-    tier: 'emerald_plus',
+    tier: 'all',
     type: 'ranked',
   });
   if (lane !== 'ALL') params.set('position', laneToOpgg(lane));
@@ -171,7 +171,9 @@ function buildOpggTierUrl(lane: Lane | 'ALL'): string {
 
 export async function fetchOpggTierList(lane: Lane | 'ALL'): Promise<OpggTierData> {
   const lanePath = lane === 'ALL' ? 'all' : laneToOpgg(lane);
-  const cacheKey = `tier:${lanePath}`;
+  // Keep the population filter in the key so old Emerald+ rankings cannot be
+  // shown as the all-ranks list after changing the source.
+  const cacheKey = `tier:all-ranks:${lanePath}`;
   const cached = readCache<OpggTierData>(cacheKey, TIER_CACHE_TTL_MS);
   if (cached) return cached;
   if (readNegativeCache(cacheKey)) throw new Error('OP.GG no disponible (reintentando en unos minutos)');

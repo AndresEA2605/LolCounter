@@ -143,7 +143,7 @@ export function TierListPanel({
   }, [allEntries, tierFilter]);
 
   const opggPosition = laneFilter === 'ALL' ? 'all' : laneFilter.toLowerCase();
-  const opggTierUrl = `https://op.gg/lol/champions?${laneFilter === 'ALL' ? '' : `position=${opggPosition}&`}region=global&tier=emerald_plus&type=ranked`;
+  const opggTierUrl = `https://op.gg/lol/champions?${laneFilter === 'ALL' ? '' : `position=${opggPosition}&`}region=global&tier=all&type=ranked`;
 
   const grouped = useMemo(() => {
     const groups: Record<TierListEntry['tier'], Array<TierListEntry & { rank: number }>> = {
@@ -249,7 +249,7 @@ export function TierListPanel({
             <a href={opggTierUrl} target="_blank" rel="noreferrer" className="tier-source-link">
               <ExternalLink size={12} aria-hidden="true" />
               {t.tierSourceLink}
-              <span>· {lang === 'en' ? 'Global Emerald+' : 'Global Esmeralda+'}</span>
+              <span>· {lang === 'en' ? 'Global · all ranks' : 'Global · todos los rangos'}</span>
             </a>
           </div>
         </div>

@@ -14,7 +14,7 @@ const opggMiddleware = () => ({
         let target: string;
         if (kind === 'tier' && parts.length === 2 && subject && /^[a-z]+$/.test(subject)) {
           const position = subject === 'all' ? '' : `position=${subject}&`;
-          target = `https://op.gg/lol/champions?${position}region=global&tier=emerald_plus&type=ranked`;
+          target = `https://op.gg/lol/champions?${position}region=global&tier=all&type=ranked`;
         } else if (subject && lane && (kind === 'counters' || kind === 'build')) {
           target = `https://op.gg/lol/champions/${encodeURIComponent(subject)}/${kind}/${encodeURIComponent(lane)}?region=global&type=ranked&tier=emerald_plus`;
         } else {
@@ -52,7 +52,7 @@ const opggMiddleware = () => ({
         let target: string;
         if (kind === 'tier' && parts.length === 2 && subject && /^[a-z]+$/.test(subject)) {
           const position = subject === 'all' ? '' : `position=${subject}&`;
-          target = `https://op.gg/lol/champions?${position}region=global&tier=emerald_plus&type=ranked`;
+          target = `https://op.gg/lol/champions?${position}region=global&tier=all&type=ranked`;
         } else if (subject && lane && (kind === 'counters' || kind === 'build')) {
           target = `https://op.gg/lol/champions/${encodeURIComponent(subject)}/${kind}/${encodeURIComponent(lane)}?region=global&type=ranked&tier=emerald_plus`;
         } else {

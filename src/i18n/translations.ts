@@ -66,7 +66,7 @@ export const UI_TEXT = {
     tierListDisclaimer:
       'Estimación local, no una tier list medida. Consulta OP.GG para estadísticas de partidas.',
     tierSourceLink: 'Ver estadísticas por línea en OP.GG',
-    tierListLiveSub: 'Clasificación de partidas clasificatorias en Global Esmeralda+ · {lane}.',
+    tierListLiveSub: 'Clasificación de partidas clasificatorias en Global · todos los rangos · {lane}.',
     tierListLiveDisclaimer: 'Orden de OP.GG agrupado por percentiles. Los porcentajes de victoria y selección son observados, no una garantía.',
     tierListLiveUpdated: 'Datos consultados {time}',
     tierListFallbackStatus: 'OP.GG no respondió. Mostramos el ranking orientativo local.',
@@ -176,7 +176,7 @@ export const UI_TEXT = {
     tierListDisclaimer:
       'Local estimate, not a measured tier list. Check OP.GG for match statistics.',
     tierSourceLink: 'View lane statistics on OP.GG',
-    tierListLiveSub: 'Ranked match ranking · Global Emerald+ · {lane}.',
+    tierListLiveSub: 'Ranked match ranking · Global · all ranks · {lane}.',
     tierListLiveDisclaimer: 'OP.GG ordering grouped by percentile. Win and pick percentages are observed, not a guarantee.',
     tierListLiveUpdated: 'Data checked {time}',
     tierListFallbackStatus: 'OP.GG did not respond. Showing the local ranking guide.',

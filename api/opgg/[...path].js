@@ -17,7 +17,7 @@ export default async function handler(req, res) {
     target.search = new URLSearchParams({
       ...(subject === 'all' ? {} : { position: subject }),
       region: 'global',
-      tier: 'emerald_plus',
+      tier: 'all',
       type: 'ranked',
     }).toString();
   } else {
