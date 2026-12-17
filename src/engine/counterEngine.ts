@@ -89,7 +89,7 @@ const ARCHETYPE_COUNTER_RULES: ArchetypeRule[] = [
         id: 'Fiora',
         lanes: ['TOP'],
         reasonEs: 'Sus marcas vitales hacen daño verdadero porcentual y su W bloquea CC pesado.',
-        tipsEs: ['Devuelve su habilidad principal de control con tu W.', 'Presiona en split-push.'],
+        tipsEs: ['Devuelve su habilidad principal de control con tu Réplica (W).', 'Presiona en líneas laterales (split-push).'],
       },
       {
         id: 'Gwen',
@@ -129,7 +129,7 @@ const ARCHETYPE_COUNTER_RULES: ArchetypeRule[] = [
       {
         id: 'Pantheon',
         lanes: ['TOP', 'MID', 'SUPPORT'],
-        reasonEs: 'Aturdimiento point-and-click (W) imposible de esquivar con movilidad.',
+        reasonEs: 'Aturdimiento directo (W) imposible de esquivar aunque tenga mucha movilidad.',
         tipsEs: ['Castiga con W + Q potenciada y bloquea su contraataque con E.'],
       },
     ],
@@ -164,7 +164,7 @@ const ARCHETYPE_COUNTER_RULES: ArchetypeRule[] = [
         id: 'Fizz',
         lanes: ['MID'],
         reasonEs: 'Esquiva skillshots clave con su E y castiga a magos inmóviles desde nivel 6.',
-        tipsEs: ['Deja que empuje los primeros niveles y busca all-in al nivel 3 y 6.'],
+        tipsEs: ['Deja que empuje los primeros niveles y busca pelear a muerte al nivel 3 y 6.'],
       },
       {
         id: 'Kassadin',
@@ -193,7 +193,7 @@ const ARCHETYPE_COUNTER_RULES: ArchetypeRule[] = [
         id: 'Rammus',
         lanes: ['JUNGLE'],
         reasonEs: 'Refleja el daño de ataques básicos rápidos con su W y Malla de Espinas.',
-        tipsEs: ['Provoca al tirador con E cuando active su steroid de velocidad de ataque.'],
+        tipsEs: ['Provoca al tirador con tu E cuando active su aumento de velocidad de ataque.'],
       },
       {
         id: 'Jax',
@@ -601,7 +601,7 @@ export function getTeamCounterBuild(
     AP_ASSASSIN: [
       { ids: ['3152', '4646'], terms: ['Hextech Rocketbelt', 'Stormsurge'], reason: 'Movilidad y burst inmediato para entrar al objetivo.' },
       { ids: ['3100', '4645'], terms: ['Lich Bane', 'Shadowflame'], reason: 'Amplifica el combo de habilidades + básico.' },
-      { ids: ['3089', '3135'], terms: ["Rabadon's Deathcap"], reason: 'Asegura one-shot en objetivos prioritarios.' },
+      { ids: ['3089', '3135'], terms: ["Rabadon's Deathcap"], reason: 'Asegura eliminar al instante a objetivos prioritarios.' },
     ],
     TANK: [
       { ids: ['3068', '6662'], terms: ['Sunfire Aegis', 'Iceborn Gauntlet'], reason: 'Limpieza de oleadas y daño constante en cuerpo a cuerpo.' },
@@ -983,12 +983,12 @@ export function getLaneThreatProfile(enemy: ChampionData): LaneThreatProfile {
   let avoidEn = 'Avoid fighting inside enemy minion waves or without river vision.';
 
   if (traits.includes('heavyHeal')) {
-    goldenRuleEs = 'Corta su curación temprano (Heridas Graves / Prender) antes de all-in.';
+    goldenRuleEs = 'Corta su curación temprano (Heridas Graves / Prender) antes de pelear a muerte.';
     goldenRuleEn = 'Apply Grievous Wounds / Ignite early before committing to an all-in.';
     avoidEs = 'Evita intercambios largos si no tienes ventaja de vida o cortacuras.';
     avoidEn = 'Avoid extended trades without anti-heal or a clear HP lead.';
   } else if (traits.includes('poke')) {
-    goldenRuleEs = 'Usa botas tempranas, Segundo Aire y busca all-in cuando falle su CC.';
+    goldenRuleEs = 'Usa botas tempranas, Segundo Aire y busca pelear cuando falle su habilidad de control (CC).';
     goldenRuleEn = 'Get early boots, Second Wind, and all-in when their key CC is down.';
     avoidEs = 'No te quedes con poca vida bajo torre recibiendo desgaste gratis.';
     avoidEn = 'Do not sit at low HP under tower taking free poke.';

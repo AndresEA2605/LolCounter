@@ -36,13 +36,16 @@ export const CHAMPION_PROFILES: Record<string, ChampionMetaProfile> = {
         tier: 'S+',
         lanes: ['TOP'],
         reasonEs: 'Su Q te permite esquivar el punto dulce de las Q de Aatrox y castigarlo cuerpo a cuerpo.',
-        tipsEs: ['Guarda tu Q para entrar dentro de su Q1/Q2.', 'Compra Cetro Vampírico o Cortacuras temprano.'],
+        tipsEs: [
+          'Guarda tu Q para deslizarte dentro de Aatrox cuando lance los dos primeros cortes de su Q.',
+          'Compra Cetro Vampírico o Cortacuras temprano para superar su curación.',
+        ],
       },
       {
         id: 'Fiora',
         tier: 'S+',
         lanes: ['TOP'],
-        reasonEs: 'Puede devolver su Q3 o W con Riposte (W) y ganarle en duelos largos por daño verdadero.',
+        reasonEs: 'Puede bloquear el tercer golpe de la Q o las cadenas (W) de Aatrox con Réplica (W) y ganarle duelos largos por daño verdadero.',
         tipsEs: ['Usa tu W cuando lance su tercera Q o cuando vaya a cerrar su W.', 'Pelea alrededor de tus marcas vitales.'],
       },
       {
@@ -110,7 +113,7 @@ export const CHAMPION_PROFILES: Record<string, ChampionMetaProfile> = {
         id: 'Kayle',
         tier: 'S+',
         lanes: ['TOP'],
-        reasonEs: 'Desde nivel 6 lo kitea sin parar y su R bloquea por completo la ejecución de Garen.',
+        reasonEs: 'Desde nivel 6 le pega a distancia sin dejar que se acerque y su definitiva (R) bloquea la ejecución de Garen.',
         tipsEs: ['Usa tu Q para ralentizarlo cuando corra hacia ti con Q.', 'Rota tu R al ver la animación de su definitiva.'],
       },
       {
@@ -137,7 +140,7 @@ export const CHAMPION_PROFILES: Record<string, ChampionMetaProfile> = {
         id: 'Pantheon',
         tier: 'S+',
         lanes: ['MID', 'TOP'],
-        reasonEs: 'Aturdimiento point-and-click (W) y su E bloquea todo el combo de Yasuo.',
+        reasonEs: 'Aturdimiento directo (W) imposible de esquivar y su escudo frontal (E) bloquea todo el combo de Yasuo.',
         tipsEs: ['Rompe su escudo pasivo con Q antes de saltar con W.', 'Juega agresivo desde nivel 2.'],
       },
       {
@@ -178,8 +181,8 @@ export const CHAMPION_PROFILES: Record<string, ChampionMetaProfile> = {
         id: 'Vex',
         tier: 'S+',
         lanes: ['MID'],
-        reasonEs: 'Su pasiva castiga cada dash de Yone (Q3, E, R) con miedo y daño extra.',
-        tipsEs: ['Guarda tu W con Miedo para cuando Yone entre con E+Q3.'],
+        reasonEs: 'Su pasiva castiga cada desplazamiento de Yone (tercer golpe de Q, E o definitiva) con miedo y daño extra.',
+        tipsEs: ['Guarda tu W con Miedo cargado para cuando Yone se lance hacia ti con su espíritu (E) y el tornado de Q.'],
       },
       {
         id: 'Renekton',
@@ -261,7 +264,7 @@ export const CHAMPION_PROFILES: Record<string, ChampionMetaProfile> = {
         tier: 'A',
         lanes: ['MID'],
         reasonEs: 'Escudo mágico natural y doble CC (W/E) para cancelar su definitiva.',
-        tipsEs: ['Empuja la oleada y síguela con tu R si intenta roamear.'],
+        tipsEs: ['Empuja la oleada y síguela con tu definitiva (R) si intenta rotar a otras líneas.'],
       },
     ],
   },
@@ -281,7 +284,7 @@ export const CHAMPION_PROFILES: Record<string, ChampionMetaProfile> = {
         tier: 'S',
         lanes: ['MID'],
         reasonEs: 'El Muro de Viento bloquea su Q, E y pasiva de proyectil, además de moverse entre súbditos.',
-        tipsEs: ['Usa el muro para bloquear su Q en los all-in.'],
+        tipsEs: ['Usa el Muro de Viento (W) para bloquear su cárcel de luz (Q) cuando vayas a pelear a muerte.'],
       },
       {
         id: 'Blitzcrank',
@@ -308,7 +311,10 @@ export const CHAMPION_PROFILES: Record<string, ChampionMetaProfile> = {
         tier: 'S+',
         lanes: ['MID'],
         reasonEs: 'Robar la R de Ahri le da a Sylas movilidad extrema para matarla sin que escape.',
-        tipsEs: ['Esquiva su E con tu E1 y entra con E2.', 'Roba su R para perseguirla.'],
+        tipsEs: [
+          'Usa el primer salto de tu E para esquivar el Encanto (E) de Ahri y conecta las cadenas para acercarte.',
+          'Roba su definitiva (R) para perseguirla cuando intente escapar con sus saltos.',
+        ],
       },
       {
         id: 'Kassadin',
@@ -382,14 +388,14 @@ export const CHAMPION_PROFILES: Record<string, ChampionMetaProfile> = {
         id: 'Samira',
         tier: 'S',
         lanes: ['ADC'],
-        reasonEs: 'Su W destruye la red (E), Q y R de Caitlyn, y gana en all-in cuerpo a cuerpo.',
+        reasonEs: 'Su giro de espada (W) destruye la red (E), Q y definitiva de Caitlyn, y la supera en peleas cuerpo a cuerpo.',
         tipsEs: ['Espera al nivel 3/6 y entra con tu soporte de engage.'],
       },
       {
         id: 'Ashe',
         tier: 'S',
         lanes: ['ADC'],
-        reasonEs: 'Tiene rango competitivo y puede iniciar all-in con R cuando Caitlyn presiona bajo torre.',
+        reasonEs: 'Tiene rango competitivo y puede iniciar peleas con su flecha definitiva (R) cuando Caitlyn presiona bajo torre.',
         tipsEs: ['Ralentiza con W para que no pueda kitar fácil.'],
       },
       {
@@ -444,7 +450,7 @@ export const CHAMPION_PROFILES: Record<string, ChampionMetaProfile> = {
         tier: 'S+',
         lanes: ['JUNGLE', 'TOP'],
         reasonEs: 'Su W bloquea el segundo cast de la Q y el salto con W de Lee Sin.',
-        tipsEs: ['Activa tu W apenas veas que Lee Sin intenta volar con su Q2.'],
+        tipsEs: ['Activa tu W (Presencia Inquebrantable) apenas veas que Lee Sin intenta volar hacia ti tras golpearte su Q.'],
       },
       {
         id: 'Warwick',
@@ -457,8 +463,8 @@ export const CHAMPION_PROFILES: Record<string, ChampionMetaProfile> = {
         id: 'Elise',
         tier: 'S',
         lanes: ['JUNGLE'],
-        reasonEs: 'Iguala su presión temprana y su Rappel esquiva la Q2 o R de Lee Sin.',
-        tipsEs: ['Lanza tu Capullo (E) cuando vuele en línea recta con su Q2.'],
+        reasonEs: 'Iguala su presión temprana y su Rappel en forma araña esquiva la patada (R) o el segundo salto de la Q de Lee Sin.',
+        tipsEs: ['Lanza tu Capullo (E) cuando vuele en línea recta hacia ti con su Q.'],
       },
       {
         id: 'Udyr',
@@ -648,7 +654,7 @@ export const CHAMPION_PROFILES: Record<string, ChampionMetaProfile> = {
         tier: 'S+',
         lanes: ['MID', 'TOP'],
         reasonEs: 'Su W (Miasma) impide que Sylas use su E o W para acercarse y lo derrite en peleas largas.',
-        tipsEs: ['Tira Miasma debajo de ti cuando intente entrar con E2.', 'Su R casi no le aporta valor contra ti.'],
+        tipsEs: ['Lanza Miasma (W) debajo de ti cuando intente lanzarse con las cadenas (E).', 'Robar tu definitiva casi no le sirve a Sylas.'],
       },
       {
         id: 'Vex',
@@ -681,8 +687,8 @@ export const CHAMPION_PROFILES: Record<string, ChampionMetaProfile> = {
         id: 'Vex',
         tier: 'S+',
         lanes: ['MID'],
-        reasonEs: 'Castiga sus múltiples dashes (E, R1, R2) con Miedo y daño instantáneo.',
-        tipsEs: ['Guarda tu W con Miedo para cuando vuele hacia ti con E2.'],
+        reasonEs: 'Castiga todos los saltos de Akali (E y ambos tramos de su definitiva) con Miedo y daño instantáneo.',
+        tipsEs: ['Guarda tu W con Miedo cargado para cuando Akali vuele hacia ti tras marcarte con su shuriken (E).'],
       },
       {
         id: 'TwistedFate',
@@ -736,7 +742,7 @@ export const CHAMPION_PROFILES: Record<string, ChampionMetaProfile> = {
         tier: 'S',
         lanes: ['ADC'],
         reasonEs: 'Su W bloquea la Q, W y R de Ezreal, y lo alcanza tras su E.',
-        tipsEs: ['Espera a que gaste su E defensiva antes de hacer all-in.'],
+        tipsEs: ['Espera a que gaste su salto defensivo (E) antes de lanzarte a matarlo.'],
       },
       {
         id: 'Vayne',
