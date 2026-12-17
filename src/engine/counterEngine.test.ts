@@ -142,6 +142,26 @@ describe('counterEngine', () => {
     expect(['S+', 'S', 'A', 'B']).toContain(adcTier[0].tier);
   });
 
+  it('applies OP.GG meta bonuses by lane only on the audited patch', () => {
+    const zaahen = champion('Zaahen', 'Zaahen', ['Fighter'], 8, 2);
+    const control = champion('MetaControl', 'Control', ['Fighter'], 8, 2);
+    const currentDataset = dataset([zaahen, control]);
+    const scoreFor = (entries: ReturnType<typeof getPatchTierList>, id: string) =>
+      entries.find((entry) => entry.champion.id === id)?.score;
+
+    const topTier = getPatchTierList(currentDataset, 'TOP');
+    expect(scoreFor(topTier, 'Zaahen') ?? 0).toBeGreaterThan(
+      scoreFor(topTier, 'MetaControl') ?? 0,
+    );
+
+    const allRolesTier = getPatchTierList(currentDataset, 'ALL');
+    expect(scoreFor(allRolesTier, 'Zaahen')).toBe(scoreFor(allRolesTier, 'MetaControl'));
+
+    const futureDataset = { ...currentDataset, version: '16.25.1' };
+    const futureTopTier = getPatchTierList(futureDataset, 'TOP');
+    expect(scoreFor(futureTopTier, 'Zaahen')).toBe(scoreFor(futureTopTier, 'MetaControl'));
+  });
+
   it('computes lane threat difficulty and tactical rule for enemy champions', () => {
     const darius = champion('Darius', 'Darius', ['Fighter', 'Tank'], 9, 1);
     const threat = getLaneThreatProfile(darius);

@@ -97,8 +97,13 @@ const citedChampions = new Set();
 for (const src of [knowledge, engine]) {
   for (const m of src.matchAll(/\bid:\s*'([A-Za-z]+)'/g)) citedChampions.add(m[1]);
 }
-// Bonus meta: claves de objeto tipo "  Aatrox: 16,"
-for (const m of engine.matchAll(/^\s{2}([A-Za-z]+):\s*\d+,/gm)) citedChampions.add(m[1]);
+// Campeones de las snapshots de meta global y por línea.
+const metaStart = engine.indexOf('const META_BONUS_CHAMPS_ALL');
+const metaEnd = engine.indexOf('const tierListCache', metaStart);
+const metaBlock = engine.slice(metaStart, metaEnd);
+for (const m of metaBlock.matchAll(/^[ \t]{2,4}([A-Za-z]+):\s*\d+,/gm)) {
+  citedChampions.add(m[1]);
+}
 
 for (const id of citedChampions) {
   if (!championIds.has(id)) errors.push(`[conocimiento] Campeón inexistente en ${patch}: ${id}`);

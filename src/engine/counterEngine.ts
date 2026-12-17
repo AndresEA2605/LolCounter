@@ -947,27 +947,79 @@ export function getCounterBuild(
   return getTeamCounterBuild(myChamp, [enemyChamp], dataset);
 }
 
-const META_BONUS_CHAMPS: Record<string, number> = {
-  Aatrox: 16,
-  Ahri: 15,
-  Jinx: 15,
-  LeeSin: 14,
-  Thresh: 14,
-  Vayne: 14,
-  Sylas: 15,
-  Vex: 13,
-  Poppy: 14,
-  Darius: 13,
-  Caitlyn: 14,
-  Orianna: 13,
-  Viego: 14,
-  Camille: 13,
-  Fiora: 14,
-  Yasuo: 11,
-  Yone: 12,
-  Kaisa: 14,
-  Nautilus: 13,
-  Morgana: 12,
+// Snapshot manual de OP.GG Ranked Solo/Duo, Global Emerald+, patch 16.24
+// (Data Dragon 16.24.1). Al cambiar el parche, estos bonuses dejan de aplicarse
+// hasta que se audite una nueva snapshot.
+const META_BONUS_VERSION = '16.24.1';
+const META_BONUS_CHAMPS_ALL: Record<string, number> = {
+  Sion: 16,
+  Annie: 15,
+  KogMaw: 14,
+  Ekko: 13,
+  Senna: 12,
+  Fizz: 11,
+  Lillia: 10,
+  Braum: 9,
+  Smolder: 8,
+  Malphite: 7,
+};
+const META_BONUS_CHAMPS_BY_LANE: Record<Lane, Record<string, number>> = {
+  TOP: {
+    Malphite: 16,
+    Garen: 15,
+    Fiora: 14,
+    Zaahen: 13,
+    Gangplank: 12,
+    Sett: 11,
+    Camille: 10,
+    Darius: 9,
+    Jax: 8,
+    Kayle: 7,
+  },
+  JUNGLE: {
+    Sion: 16,
+    JarvanIV: 15,
+    Lillia: 14,
+    LeeSin: 13,
+    Chogath: 12,
+    Viego: 11,
+    MonkeyKing: 10,
+    Graves: 9,
+    Nocturne: 8,
+    Zyra: 7,
+  },
+  MID: {
+    Ahri: 16,
+    Ekko: 15,
+    Katarina: 14,
+    Annie: 13,
+    TwistedFate: 12,
+    Fizz: 11,
+    Yasuo: 10,
+    Yone: 9,
+    Vladimir: 8,
+    Lissandra: 7,
+  },
+  ADC: {
+    Jhin: 16,
+    Smolder: 15,
+    Jinx: 14,
+    KogMaw: 13,
+    Twitch: 12,
+    Corki: 11,
+    Velkoz: 10,
+  },
+  SUPPORT: {
+    Lulu: 16,
+    Blitzcrank: 15,
+    Thresh: 14,
+    Braum: 13,
+    Zilean: 12,
+    Brand: 11,
+    Elise: 10,
+    Rell: 9,
+    Leona: 8,
+  },
 };
 
 const tierListCache = new WeakMap<PatchDataset, Map<Lane | 'ALL', TierListEntry[]>>();
@@ -991,7 +1043,12 @@ export function getPatchTierList(
 
       const traits = inferTraits(champ);
       const curatedBoost = CHAMPION_PROFILES[champ.id] ? 8 : 0;
-      const metaBoost = META_BONUS_CHAMPS[champ.id] ?? 0;
+      const metaBoost =
+        dataset.version !== META_BONUS_VERSION
+          ? 0
+          : laneFilter === 'ALL'
+            ? (META_BONUS_CHAMPS_ALL[champ.id] ?? 0)
+            : (META_BONUS_CHAMPS_BY_LANE[laneFilter][champ.id] ?? 0);
       const statScore =
         Math.max(champ.info.attack, champ.info.magic) * 2.2 +
         champ.info.defense * 1.4 +
