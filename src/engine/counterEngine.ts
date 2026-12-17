@@ -670,6 +670,16 @@ export function getTeamCounterBuild(
 
   // 3. Core items for myChampion's class
   const coreItems: BuildItemRecommendation[] = [];
+  if (myChamp.id === 'Caitlyn') {
+    pushUnique(
+      coreItems,
+      findItem(dataset, ['2523'], ['Hexoptics C44', 'Hexóptica C44']),
+      'core',
+      'Aprovecha el alcance excepcional de Caitlyn: aumenta el daño de sus ataques a distancia y le da más alcance tras una asistencia o eliminación.',
+      "Uses Caitlyn's exceptional range: increases her ranged attack damage and grants more range after a takedown.",
+    );
+  }
+
   const corePoolByClass: Record<
     BuildClass,
     Array<{ ids: string[]; terms: string[]; reason: string; reasonEn: string }>
