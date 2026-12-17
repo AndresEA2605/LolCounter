@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { AlertTriangle, CheckCircle2, ChevronLeft, Shield, Wrench, Zap } from 'lucide-react';
 import type { ChampTrait } from '../data/matchupKnowledge';
 import { getLaneThreatProfile, inferLanes, inferTraits } from '../engine/counterEngine';
-import type { Lang } from '../i18n/translations';
+import { formatChampionTags, type Lang } from '../i18n/translations';
 import type { ChampionData, ChampionTag } from '../types/lol';
 
 interface ChampionSpotlightProps {
@@ -226,7 +226,7 @@ export function ChampionSpotlight({
             marginTop: 2,
           }}
         >
-          {champion.tags.join(' / ')}
+          {formatChampionTags(champion.tags, lang, ' / ')}
           {lang === 'es' && champion.titleEs ? ` · ${champion.titleEs}` : ''}
         </div>
       </div>

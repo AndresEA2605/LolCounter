@@ -1,17 +1,19 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, ChevronDown, ChevronUp, ShieldAlert, Sparkles } from 'lucide-react';
 import { getCountersForChampion, inferLanes } from '../engine/counterEngine';
-import { getUiText, type Lang } from '../i18n/translations';
+import { formatChampionTags, getUiText, type Lang } from '../i18n/translations';
 import { localizeText } from '../i18n/localize';
 import type { ChampionData, Lane, PatchDataset } from '../types/lol';
 import { ChampionPicker } from './ChampionPicker';
 import { ChampionSpotlight } from './ChampionSpotlight';
+import { GuideBubble } from './GuideBubble';
 import { TierListPanel } from './TierListPanel';
 import { championToOpggSlug, fetchOpggCounters, type OpggCounterData } from '../services/opgg';
 
 interface CounterListPanelProps {
   dataset: PatchDataset;
   lang: Lang;
+  showGuides: boolean;
   enemyChampion: ChampionData | null;
   onSelectEnemy: (champ: ChampionData | null) => void;
   onOpenBuildWithCounter: (myChamp: ChampionData, enemyChamp: ChampionData) => void;
@@ -35,6 +37,7 @@ const TIER_ADVANTAGE: Record<'S+' | 'S' | 'A', number> = {
 export function CounterListPanel({
   dataset,
   lang,
+  showGuides,
   enemyChampion,
   onSelectEnemy,
   onOpenBuildWithCounter,
@@ -59,10 +62,7 @@ export function CounterListPanel({
   }, [enemyChampion, dataset, laneFilter]);
 
   useEffect(() => {
-    if (!enemyChampion) {
-      setOpggData(null);
-      return;
-    }
+    if (!enemyChampion) return;
     let active = true;
     const opggLane = laneFilter === 'ALL'
       ? (inferLanes(enemyChampion)[0] ?? 'MID')
@@ -79,6 +79,11 @@ export function CounterListPanel({
     };
   }, [enemyChampion, laneFilter]);
 
+  const activeOpggData =
+    enemyChampion && opggData?.championSlug === championToOpggSlug(enemyChampion.nameEn)
+      ? opggData
+      : null;
+
   const toggleExpand = (id: string) => {
     setExpandedIds((prev) => ({ ...prev, [id]: !prev[id] }));
   };
@@ -88,6 +93,15 @@ export function CounterListPanel({
       {/* Picker Card */}
       {!enemyChampion && (
       <section className="surface-card" style={{ padding: 20 }}>
+        <GuideBubble
+          show={showGuides}
+          tone="violet"
+          text={
+            lang === 'en'
+              ? 'Type or tap the enemy champion you are facing in lane'
+              : 'Escribe o toca aquí al campeón enemigo que te tocó en línea'
+          }
+        />
         <ChampionPicker
           label={t.enemyInLaneLabel}
           placeholder={t.enemyPlaceholder}
@@ -154,9 +168,9 @@ export function CounterListPanel({
                 <ShieldAlert size={20} color="var(--accent-violet)" />
                 {t.countersVs} {lang === 'en' ? enemyChampion.nameEn : enemyChampion.nameEs}
               </h2>
-              {opggData && (
+              {activeOpggData && (
                 <a
-                  href={opggData?.sourceUrl}
+                  href={activeOpggData.sourceUrl}
                   target="_blank"
                   rel="noreferrer"
                   className="secondary-pill-btn"
@@ -167,6 +181,15 @@ export function CounterListPanel({
               )}
             </div>
 
+            <GuideBubble
+              show={showGuides}
+              tone="violet"
+              text={
+                lang === 'en'
+                  ? 'Filter by your lane or tap "View Counter Build" on your pick'
+                  : 'Filtra por tu línea o pulsa "Ver Counter Build" en el campeón que elijas'
+              }
+            />
             <div className="filter-pills-row">
               {LANE_OPTIONS.map((opt) => {
                 const isActive = laneFilter === opt.value;
@@ -198,7 +221,7 @@ export function CounterListPanel({
               const advantagePct = TIER_ADVANTAGE[pick.tier];
               const isExpanded = Boolean(expandedIds[pick.champion.id]);
               const isBestPick = index === 0;
-              const opggCandidate = opggData?.candidates.find(
+              const opggCandidate = activeOpggData?.candidates.find(
                 (candidate) =>
                   candidate.slug === championToOpggSlug(pick.champion.nameEn),
               );
@@ -401,7 +424,7 @@ export function CounterListPanel({
                       >
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                           <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--accent-violet)' }}>
-                            {pick.champion.tags.join(' · ')}
+                            {formatChampionTags(pick.champion.tags, lang)}
                           </span>
                           {pick.champion.titleEs && (
                             <span style={{ fontSize: '0.73rem', color: 'var(--ink-secondary)', fontStyle: 'italic' }}>

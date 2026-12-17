@@ -1,3 +1,5 @@
+import type { ChampionTag } from '../types/lol';
+
 export type Lang = 'es' | 'en';
 
 export const UI_TEXT = {
@@ -161,4 +163,25 @@ export const UI_TEXT = {
 
 export function getUiText(lang: Lang | null | undefined) {
   return lang === 'en' ? UI_TEXT.en : UI_TEXT.es;
+}
+
+const TAG_LABELS_ES: Record<ChampionTag, string> = {
+  Fighter: 'Luchador',
+  Tank: 'Tanque',
+  Mage: 'Mago',
+  Assassin: 'Asesino',
+  Marksman: 'Tirador',
+  Support: 'Soporte',
+};
+
+export function formatChampionTag(tag: ChampionTag, lang: Lang): string {
+  return lang === 'en' ? tag : (TAG_LABELS_ES[tag] ?? tag);
+}
+
+export function formatChampionTags(
+  tags: ChampionTag[],
+  lang: Lang,
+  separator = ' · ',
+): string {
+  return tags.map((tag) => formatChampionTag(tag, lang)).join(separator);
 }

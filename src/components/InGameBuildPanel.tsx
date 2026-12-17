@@ -18,10 +18,12 @@ import type {
 } from '../types/lol';
 import { buildOpggMatchupUrl, fetchOpggBuild, type OpggBuildData } from '../services/opgg';
 import { localizeText } from '../i18n/localize';
+import { GuideBubble } from './GuideBubble';
 
 interface InGameBuildPanelProps {
   dataset: PatchDataset;
   lang: Lang;
+  showGuides: boolean;
   myChampion: ChampionData | null;
   enemyTeam: ChampionData[];
   onSelectMyChampion: (champ: ChampionData | null) => void;
@@ -31,6 +33,7 @@ interface InGameBuildPanelProps {
 export function InGameBuildPanel({
   dataset,
   lang,
+  showGuides,
   myChampion,
   enemyTeam,
   onSelectMyChampion,
@@ -49,10 +52,17 @@ export function InGameBuildPanel({
     return getTeamCounterBuild(myChampion ?? enemyTeam[0], enemyTeam, dataset);
   }, [myChampion, enemyTeam, dataset]);
 
+  const activeOpggBuild =
+    myChampion && opggBuild?.championSlug === myChampion.nameEn.toLowerCase().replace(/[^a-z0-9]/g, '')
+      ? opggBuild
+      : opggBuild && myChampion
+        ? opggBuild
+        : null;
+
   const build = useMemo(() => {
     if (!myChampion || enemyTeam.length === 0) return null;
     if (!teamAnalysis) return null;
-    if (!opggBuild) return teamAnalysis;
+    if (!activeOpggBuild) return teamAnalysis;
 
     const excludedOpggIds = new Set([
       '2003', '2010', '2031', '2033', '2055',
@@ -61,7 +71,7 @@ export function InGameBuildPanel({
       ...teamAnalysis.antiCounterItems.map((i) => i.item.id),
       ...(teamAnalysis.boots ? [teamAnalysis.boots.item.id] : []),
     ]);
-    const opggCoreItems = opggBuild.itemIds
+    const opggCoreItems = activeOpggBuild.itemIds
       .map((id) => dataset.itemsById[id])
       .filter((item): item is NonNullable<typeof item> => Boolean(item))
       .filter((item) => !excludedOpggIds.has(item.id))
@@ -79,7 +89,7 @@ export function InGameBuildPanel({
     return opggCoreItems.length > 0
       ? { ...teamAnalysis, coreItems: opggCoreItems }
       : teamAnalysis;
-  }, [myChampion, enemyTeam.length, teamAnalysis, opggBuild, dataset, lang]);
+  }, [myChampion, enemyTeam.length, teamAnalysis, activeOpggBuild, dataset, lang]);
 
   const activeLane = useMemo(() => {
     if (!myChampion) return 'MID';
@@ -98,10 +108,7 @@ export function InGameBuildPanel({
   }, [myChampion, enemyTeam, activeLane]);
 
   useEffect(() => {
-    if (!myChampion) {
-      setOpggBuild(null);
-      return;
-    }
+    if (!myChampion) return;
     let active = true;
     fetchOpggBuild(myChampion.nameEn, activeLane)
       .then((data) => {
@@ -392,6 +399,19 @@ export function InGameBuildPanel({
 
         {/* Mode Toggle + Search + Full Champion Icon Grid */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <GuideBubble
+            show={showGuides && (!myChampion || enemyTeam.length === 0)}
+            tone={!myChampion ? 'mint' : 'violet'}
+            text={
+              !myChampion
+                ? lang === 'en'
+                  ? 'Step 1: Tap your champion in the grid below'
+                  : 'Paso 1: Toca tu campeón en la cuadrícula'
+                : lang === 'en'
+                  ? 'Step 2: Tap your lane opponent first (up to 5 enemies)'
+                  : 'Paso 2: Toca primero a tu rival de línea (hasta 5 enemigos)'
+            }
+          />
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
             <button
               type="button"
@@ -399,7 +419,9 @@ export function InGameBuildPanel({
               className={`filter-pill ${pickTarget === 'me' ? 'active' : ''}`}
               style={{ justifyContent: 'center', padding: '7px 10px', fontSize: '0.76rem' }}
             >
-              {lang === 'en' ? '1. Pick Mine' : '1. Tu Campeón'}
+              {myChampion
+                ? (lang === 'en' ? '1. Mine ✓' : '1. Tuyo ✓')
+                : (lang === 'en' ? '1. Pick Mine' : '1. Tu Campeón')}
             </button>
             <button
               type="button"
@@ -763,6 +785,15 @@ export function InGameBuildPanel({
             <>
           {/* Exact Step-by-Step Purchase Order */}
           <section className="surface-card" style={{ padding: 20 }}>
+            <GuideBubble
+              show={showGuides}
+              tone="violet"
+              text={
+                lang === 'en'
+                  ? 'Follow steps 1 → 6 from left to right; purple steps counter this matchup'
+                  : 'Sigue el orden del 1 al 6: los pasos morados son clave contra este rival'
+              }
+            />
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 14, flexWrap: 'wrap' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                 <div className="pastel-badge pastel-violet">

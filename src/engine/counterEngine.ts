@@ -1,4 +1,5 @@
 import { CHAMPION_PROFILES, type ChampTrait } from '../data/matchupKnowledge';
+import { formatChampionTags } from '../i18n/translations';
 import type {
   BuildItemRecommendation,
   ChampionData,
@@ -273,7 +274,7 @@ export function getCountersForChampion(
         champion: champ,
         tier: 'A',
         lanes: [laneFilter],
-        reasonEs: `Opción sólida en ${laneFilter} para responder al perfil de ${enemy.nameEs} (${enemy.tags.join(' / ')}).`,
+        reasonEs: `Opción sólida en ${laneFilter} para responder al perfil de ${enemy.nameEs} (${formatChampionTags(enemy.tags, 'es', ' / ')}).`,
         tipsEs: ['Controla la oleada y juega alrededor de tus tiempos de enfriamiento.'],
         source: 'meta-engine',
       });
@@ -922,7 +923,7 @@ export function getPatchTierList(
         champion: champ,
         score: totalScore,
         lanes,
-        roleSummary: champ.tags.join(' · '),
+        roleSummary: formatChampionTags(champ.tags, 'es'),
       };
     })
     .filter((entry): entry is Omit<TierListEntry, 'tier'> => entry !== null)

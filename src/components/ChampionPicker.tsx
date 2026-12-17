@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Search, X } from 'lucide-react';
-import { getUiText, type Lang } from '../i18n/translations';
+import { formatChampionTags, getUiText, type Lang } from '../i18n/translations';
 import { normalizeSearchText } from '../services/ddragon';
 import { getPatchTierList } from '../engine/counterEngine';
 import type { ChampionData, PatchDataset } from '../types/lol';
@@ -175,7 +175,7 @@ export function ChampionPicker({
                 )}
               </div>
               <div style={{ fontSize: '0.78rem', color: 'var(--ink-secondary)', fontWeight: 500 }}>
-                {selected.tags.join(' · ')}
+                {formatChampionTags(selected.tags, lang)}
               </div>
             </div>
           </div>
@@ -343,7 +343,7 @@ export function ChampionPicker({
                           )}
                         </div>
                         <div style={{ fontSize: '0.74rem', color: 'var(--ink-secondary)' }}>
-                          {c.tags.join(' · ')}
+                          {formatChampionTags(c.tags, lang)}
                         </div>
                       </div>
                     </button>

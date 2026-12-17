@@ -1,8 +1,7 @@
 import { useMemo, useState } from 'react';
-import { Award, ChevronDown, ChevronUp, Search, Shield, Wrench, X } from 'lucide-react';
+import { Award, ChevronDown, ChevronUp, Shield, Wrench } from 'lucide-react';
 import { getPatchTierList } from '../engine/counterEngine';
-import { UI_TEXT, type Lang } from '../i18n/translations';
-import { normalizeSearchText } from '../services/ddragon';
+import { formatChampionTag, UI_TEXT, type Lang } from '../i18n/translations';
 import type { ChampionData, Lane, PatchDataset, TierListEntry } from '../types/lol';
 import { ChampionSpotlight } from './ChampionSpotlight';
 
@@ -54,7 +53,6 @@ export function TierListPanel({
 }: TierListPanelProps) {
   const [laneFilter, setLaneFilter] = useState<Lane | 'ALL'>('ALL');
   const [tierFilter, setTierFilter] = useState<TierListEntry['tier'] | 'ALL'>('ALL');
-  const [search, setSearch] = useState('');
   const [spotlightChamp, setSpotlightChamp] = useState<ChampionData | null>(null);
   const [openTiers, setOpenTiers] = useState<Record<TierListEntry['tier'], boolean>>({
     'S+': true,
@@ -80,17 +78,9 @@ export function TierListPanel({
   );
 
   const filteredEntries = useMemo(() => {
-    const q = normalizeSearchText(search);
-    return allEntries.filter((entry) => {
-      if (tierFilter !== 'ALL' && entry.tier !== tierFilter) return false;
-      if (!q) return true;
-      return (
-        normalizeSearchText(entry.champion.nameEs).includes(q) ||
-        normalizeSearchText(entry.champion.nameEn).includes(q) ||
-        normalizeSearchText(entry.champion.id).includes(q)
-      );
-    });
-  }, [allEntries, search, tierFilter]);
+    if (tierFilter === 'ALL') return allEntries;
+    return allEntries.filter((entry) => entry.tier === tierFilter);
+  }, [allEntries, tierFilter]);
 
   const maxScore = allEntries[0]?.score ?? 50;
 
@@ -119,7 +109,7 @@ export function TierListPanel({
     return 'tier-A';
   };
 
-  const isSearchingOrFilteringTier = Boolean(search.trim()) || tierFilter !== 'ALL';
+  const isSearchingOrFilteringTier = tierFilter !== 'ALL';
 
   if (spotlightChamp) {
     return (
@@ -137,77 +127,17 @@ export function TierListPanel({
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       {/* Header & Controls Card */}
       <section className="surface-card" style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <div
-          style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 12,
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <div className="pastel-badge pastel-amber">
-              <Award size={20} />
-            </div>
-            <div>
-              <h2 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800, color: 'var(--ink-primary)' }}>
-                {t.tierListTitle} · {dataset.version}
-              </h2>
-              <p style={{ margin: '2px 0 0', fontSize: '0.82rem', color: 'var(--ink-secondary)', fontWeight: 500 }}>
-                {t.tierListSub.replace('{version}', dataset.version)}
-              </p>
-            </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <div className="pastel-badge pastel-amber">
+            <Award size={20} />
           </div>
-
-          {/* Inline Search */}
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-              padding: '0 12px',
-              minWidth: 220,
-              flex: '1 1 220px',
-              maxWidth: 320,
-              background: 'var(--bg-soft)',
-              border: '1px solid var(--border-subtle)',
-              borderRadius: 999,
-            }}
-          >
-            <Search size={15} color="var(--ink-secondary)" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder={lang === 'en' ? 'Filter champion...' : 'Filtrar campeón...'}
-              style={{
-                width: '100%',
-                background: 'transparent',
-                border: 'none',
-                outline: 'none',
-                color: 'var(--ink-primary)',
-                padding: '9px 0',
-                fontSize: '0.85rem',
-                fontWeight: 500,
-              }}
-            />
-            {search && (
-              <button
-                type="button"
-                onClick={() => setSearch('')}
-                style={{
-                  background: 'transparent',
-                  border: 'none',
-                  color: 'var(--ink-secondary)',
-                  cursor: 'pointer',
-                  padding: 2,
-                  display: 'inline-flex',
-                }}
-              >
-                <X size={14} />
-              </button>
-            )}
+          <div>
+            <h2 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800, color: 'var(--ink-primary)' }}>
+              {t.tierListTitle} · {dataset.version}
+            </h2>
+            <p style={{ margin: '2px 0 0', fontSize: '0.82rem', color: 'var(--ink-secondary)', fontWeight: 500 }}>
+              {t.tierListSub.replace('{version}', dataset.version)}
+            </p>
           </div>
         </div>
 
@@ -259,7 +189,7 @@ export function TierListPanel({
 
       {filteredEntries.length === 0 ? (
         <section className="surface-card" style={{ padding: 28, textAlign: 'center', color: 'var(--ink-secondary)' }}>
-          {t.noSearchMatch.replace('{query}', search)}
+          {lang === 'en' ? 'No champions in this tier.' : 'No hay campeones en este tier.'}
         </section>
       ) : (
         TIER_ORDER.map((tier) => {
@@ -405,7 +335,7 @@ export function TierListPanel({
                                 </span>
                               ))}
                               <span style={{ fontSize: '0.7rem', color: 'var(--ink-muted)', fontWeight: 500 }}>
-                                {item.champion.tags[0]}
+                                {formatChampionTag(item.champion.tags[0] ?? 'Fighter', lang)}
                               </span>
                             </div>
                           </div>

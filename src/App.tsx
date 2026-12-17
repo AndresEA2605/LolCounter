@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Menu, Moon, RefreshCw, Shield, Sparkles, Sun, Swords, Wrench, X } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { HelpCircle, Menu, Moon, RefreshCw, Shield, SlidersHorizontal, Sparkles, Sun, Swords, Wrench, X } from 'lucide-react';
 import { CounterListPanel } from './components/CounterListPanel';
 import { InGameBuildPanel } from './components/InGameBuildPanel';
 import { getUiText, type Lang } from './i18n/translations';
@@ -11,6 +11,7 @@ type ThemeMode = 'light' | 'dark';
 
 const THEME_STORAGE_KEY = 'lol_counter_theme';
 const LANG_STORAGE_KEY = 'lol_counter_lang';
+const GUIDES_STORAGE_KEY = 'lol_counter_guides';
 const AUTO_CHECK_INTERVAL_MS = 1000 * 60 * 15; // 15 minutes
 
 function getInitialTheme(): ThemeMode {
@@ -36,15 +37,38 @@ function getInitialLang(): Lang {
   return 'es';
 }
 
+function getInitialGuides(): boolean {
+  try {
+    const saved = localStorage.getItem(GUIDES_STORAGE_KEY);
+    if (saved === 'false') return false;
+  } catch {
+    // Ignore storage errors
+  }
+  return true;
+}
+
 export function App() {
   const [theme, setTheme] = useState<ThemeMode>(getInitialTheme);
   const [lang, setLang] = useState<Lang>(getInitialLang);
+  const [showGuides, setShowGuides] = useState<boolean>(getInitialGuides);
   const [dataset, setDataset] = useState<PatchDataset | null>(null);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [autoUpdateBanner, setAutoUpdateBanner] = useState<string | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const settingsRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const onOutsideClick = (event: MouseEvent) => {
+      if (settingsRef.current && !settingsRef.current.contains(event.target as Node)) {
+        setSettingsOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onOutsideClick);
+    return () => document.removeEventListener('mousedown', onOutsideClick);
+  }, []);
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('counters');
   const [enemyChampion, setEnemyChampion] = useState<ChampionData | null>(null);
@@ -100,6 +124,14 @@ export function App() {
     window.addEventListener('keydown', handleEscape);
     return () => window.removeEventListener('keydown', handleEscape);
   }, [mobileMenuOpen]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(GUIDES_STORAGE_KEY, String(showGuides));
+    } catch {
+      // Ignore storage errors
+    }
+  }, [showGuides]);
 
   useEffect(() => {
     let active = true;
@@ -204,7 +236,7 @@ export function App() {
           </div>
         </button>
 
-        <div className="header-actions">
+        <div className="header-actions" ref={settingsRef} style={{ position: 'relative' }}>
           {dataset && (
             <span className="patch-badge">
               <span className="patch-dot" />
@@ -215,37 +247,17 @@ export function App() {
           <button
             type="button"
             className="icon-circle-btn"
-            onClick={() => setLang((prev) => (prev === 'es' ? 'en' : 'es'))}
-            aria-label="Cambiar idioma / Switch language"
-            title="ES / EN"
-            style={{ fontWeight: 800 }}
+            onClick={() => setSettingsOpen((prev) => !prev)}
+            aria-expanded={settingsOpen}
+            aria-label={lang === 'en' ? 'Settings' : 'Ajustes'}
+            title={lang === 'en' ? 'Settings' : 'Ajustes'}
+            style={{
+              borderColor: settingsOpen ? 'var(--border-strong)' : undefined,
+              color: settingsOpen ? 'var(--accent-violet)' : undefined,
+            }}
           >
-            {lang.toUpperCase()}
-          </button>
-          <button
-            type="button"
-            className="icon-circle-btn"
-            onClick={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
-            aria-label={theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
-            title={theme === 'dark' ? 'Modo claro' : 'Modo oscuro'}
-            style={{ width: 36, padding: 0 }}
-          >
-            {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
-          </button>
-          <button
-            type="button"
-            className="icon-circle-btn"
-            onClick={() => void syncPatch(true)}
-            disabled={syncing || loading}
-            title="Actualizar datos desde Riot Data Dragon"
-          >
-            <RefreshCw
-              size={14}
-              style={{
-                animation: syncing ? 'spin 1s linear infinite' : undefined,
-              }}
-            />
-            <span className="sync-label">{syncing ? t.syncing : t.sync}</span>
+            <SlidersHorizontal size={15} />
+            <span className="sync-label">{lang === 'en' ? 'Settings' : 'Ajustes'}</span>
           </button>
           <button
             type="button"
@@ -259,6 +271,120 @@ export function App() {
           >
             {mobileMenuOpen ? <X size={18} /> : <Menu size={18} />}
           </button>
+
+          {settingsOpen && (
+            <div
+              className="surface-card"
+              style={{
+                position: 'absolute',
+                top: 'calc(100% + 8px)',
+                right: 0,
+                width: 248,
+                padding: 10,
+                zIndex: 70,
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 6,
+                boxShadow: '0 18px 42px rgba(20, 21, 34, 0.24)',
+              }}
+            >
+              <button
+                type="button"
+                className="soft-tile"
+                onClick={() => setLang((prev) => (prev === 'es' ? 'en' : 'es'))}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  padding: '9px 12px',
+                  border: '1px solid var(--border-subtle)',
+                  color: 'var(--ink-primary)',
+                  fontSize: '0.82rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                <span>{lang === 'en' ? 'Language' : 'Idioma'}</span>
+                <span style={{ color: 'var(--accent-violet)', fontWeight: 800 }}>
+                  {lang === 'en' ? 'English (EN)' : 'Español (ES)'}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                className="soft-tile"
+                onClick={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  padding: '9px 12px',
+                  border: '1px solid var(--border-subtle)',
+                  color: 'var(--ink-primary)',
+                  fontSize: '0.82rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                <span>{lang === 'en' ? 'Theme' : 'Tema'}</span>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: 'var(--accent-violet)' }}>
+                  {theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
+                  {theme === 'dark' ? (lang === 'en' ? 'Dark' : 'Oscuro') : (lang === 'en' ? 'Light' : 'Claro')}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                className="soft-tile"
+                onClick={() => setShowGuides((prev) => !prev)}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  padding: '9px 12px',
+                  border: '1px solid var(--border-subtle)',
+                  color: 'var(--ink-primary)',
+                  fontSize: '0.82rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                <span>{lang === 'en' ? 'Guide tips' : 'Guías de ayuda'}</span>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: showGuides ? 'var(--accent-mint)' : 'var(--ink-muted)' }}>
+                  <HelpCircle size={14} />
+                  {showGuides ? (lang === 'en' ? 'On' : 'Activas') : (lang === 'en' ? 'Off' : 'Ocultas')}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                className="soft-tile"
+                onClick={() => {
+                  void syncPatch(true);
+                  setSettingsOpen(false);
+                }}
+                disabled={syncing || loading}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  padding: '9px 12px',
+                  border: '1px solid var(--border-subtle)',
+                  color: 'var(--ink-primary)',
+                  fontSize: '0.82rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                <span>{syncing ? t.syncing : t.sync}</span>
+                <RefreshCw
+                  size={14}
+                  color="var(--accent-violet)"
+                  style={{ animation: syncing ? 'spin 1s linear infinite' : undefined }}
+                />
+              </button>
+            </div>
+          )}
         </div>
       </header>
 
@@ -361,6 +487,7 @@ export function App() {
         <CounterListPanel
           dataset={dataset}
           lang={lang}
+          showGuides={showGuides}
           enemyChampion={enemyChampion}
           onSelectEnemy={setEnemyChampion}
           onOpenBuildWithCounter={handleOpenBuildWithCounter}
@@ -369,6 +496,7 @@ export function App() {
         <InGameBuildPanel
           dataset={dataset}
           lang={lang}
+          showGuides={showGuides}
           myChampion={myChampion}
           enemyTeam={enemyTeam}
           onSelectMyChampion={(champ) => {
