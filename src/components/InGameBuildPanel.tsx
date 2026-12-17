@@ -1,0 +1,1073 @@
+import { useEffect, useMemo, useState } from 'react';
+import {
+  Clock,
+  Flame,
+  Search,
+  Sparkles,
+  Swords,
+  Trash2,
+  Users,
+  X,
+} from 'lucide-react';
+import { getTeamCounterBuild, inferLanes } from '../engine/counterEngine';
+import { getUiText, type Lang } from '../i18n/translations';
+import { normalizeSearchText } from '../services/ddragon';
+import type {
+  ChampionData,
+  PatchDataset,
+} from '../types/lol';
+import { buildOpggMatchupUrl, fetchOpggBuild, type OpggBuildData } from '../services/opgg';
+import { localizeText } from '../i18n/localize';
+
+interface InGameBuildPanelProps {
+  dataset: PatchDataset;
+  lang: Lang;
+  myChampion: ChampionData | null;
+  enemyTeam: ChampionData[];
+  onSelectMyChampion: (champ: ChampionData | null) => void;
+  onChangeEnemyTeam: (team: ChampionData[]) => void;
+}
+
+export function InGameBuildPanel({
+  dataset,
+  lang,
+  myChampion,
+  enemyTeam,
+  onSelectMyChampion,
+  onChangeEnemyTeam,
+}: InGameBuildPanelProps) {
+  const t = getUiText(lang);
+  const [opggBuild, setOpggBuild] = useState<OpggBuildData | null>(null);
+  const [pickTarget, setPickTarget] = useState<'me' | 'enemy'>(() =>
+    myChampion ? 'enemy' : 'me',
+  );
+  const [gridQuery, setGridQuery] = useState('');
+
+  const teamAnalysis = useMemo(() => {
+    if (enemyTeam.length === 0) return null;
+    // Compute team damage & threats even before myChampion is chosen
+    return getTeamCounterBuild(myChampion ?? enemyTeam[0], enemyTeam, dataset);
+  }, [myChampion, enemyTeam, dataset]);
+
+  const build = useMemo(() => {
+    if (!myChampion || enemyTeam.length === 0) return null;
+    if (!teamAnalysis) return null;
+    if (!opggBuild) return teamAnalysis;
+
+    const excludedOpggIds = new Set([
+      '2003', '2010', '2031', '2033', '2055',
+      '1054', '1055', '1056', '1082', '1083',
+      '3006', '3009', '3020', '3047', '3111', '3117', '3158',
+      ...teamAnalysis.antiCounterItems.map((i) => i.item.id),
+      ...(teamAnalysis.boots ? [teamAnalysis.boots.item.id] : []),
+    ]);
+    const opggCoreItems = opggBuild.itemIds
+      .map((id) => dataset.itemsById[id])
+      .filter((item): item is NonNullable<typeof item> => Boolean(item))
+      .filter((item) => !excludedOpggIds.has(item.id))
+      .filter((item) => item.goldTotal >= 1800)
+      .slice(0, 6)
+      .map((item, index) => ({
+        item,
+        category: 'core' as const,
+        priority: index + 1,
+        reasonEs: lang === 'en'
+          ? `Popular OP.GG build for ${myChampion.nameEn}.`
+          : `Build popular en OP.GG para ${myChampion.nameEs}.`,
+      }));
+
+    return opggCoreItems.length > 0
+      ? { ...teamAnalysis, coreItems: opggCoreItems }
+      : teamAnalysis;
+  }, [myChampion, enemyTeam.length, teamAnalysis, opggBuild, dataset, lang]);
+
+  const activeLane = useMemo(() => {
+    if (!myChampion) return 'MID';
+    const myLanes = inferLanes(myChampion);
+    if (enemyTeam.length > 0) {
+      const enemyLanes = inferLanes(enemyTeam[0]);
+      const shared = myLanes.find((l) => enemyLanes.includes(l));
+      if (shared) return shared;
+    }
+    return myLanes[0] ?? 'MID';
+  }, [myChampion, enemyTeam]);
+
+  const opggMatchupUrl = useMemo(() => {
+    if (!myChampion) return null;
+    return buildOpggMatchupUrl(myChampion.nameEn, enemyTeam[0]?.nameEn, activeLane);
+  }, [myChampion, enemyTeam, activeLane]);
+
+  useEffect(() => {
+    if (!myChampion) {
+      setOpggBuild(null);
+      return;
+    }
+    let active = true;
+    fetchOpggBuild(myChampion.nameEn, activeLane)
+      .then((data) => {
+        if (active) setOpggBuild(data);
+      })
+      .catch(() => {
+        if (active) setOpggBuild(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [myChampion, activeLane]);
+
+  const filteredChampions = useMemo(() => {
+    const q = normalizeSearchText(gridQuery);
+    if (!q) return dataset.champions;
+    return dataset.champions.filter(
+      (c) =>
+        normalizeSearchText(c.nameEs).includes(q) ||
+        normalizeSearchText(c.nameEn).includes(q) ||
+        normalizeSearchText(c.id).includes(q),
+    );
+  }, [dataset.champions, gridQuery]);
+
+  const handleGridChampionClick = (champ: ChampionData) => {
+    if (pickTarget === 'me') {
+      if (enemyTeam.some((e) => e.id === champ.id)) return;
+      onSelectMyChampion(champ);
+      setPickTarget('enemy');
+      setGridQuery('');
+      return;
+    }
+
+    if (myChampion?.id === champ.id) return;
+    if (enemyTeam.some((e) => e.id === champ.id)) {
+      onChangeEnemyTeam(enemyTeam.filter((e) => e.id !== champ.id));
+      return;
+    }
+    if (enemyTeam.length >= 5) return;
+    onChangeEnemyTeam([...enemyTeam, champ]);
+  };
+
+  const handleRemoveEnemy = (id: string) => {
+    onChangeEnemyTeam(enemyTeam.filter((c) => c.id !== id));
+    setPickTarget('enemy');
+  };
+
+
+  return (
+    <div className="build-dashboard">
+      {/* Matchup Selection Card */}
+      <section className="surface-card matchup-selection-card" style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 12,
+          }}
+        >
+          <div>
+            <h2
+              style={{
+                margin: 0,
+                fontSize: '1.15rem',
+                fontWeight: 800,
+                color: 'var(--ink-primary)',
+              }}
+            >
+              {t.inGameTitle}
+            </h2>
+            <p
+              style={{
+                margin: '3px 0 0',
+                fontSize: '0.84rem',
+                color: 'var(--ink-secondary)',
+                fontWeight: 500,
+              }}
+            >
+              {t.inGameSubtitle.replace('{version}', dataset.version)}
+            </p>
+          </div>
+
+        </div>
+
+
+        {/* Compact Selected Slots */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          {/* My Champion Slot */}
+          <div
+            onClick={() => setPickTarget('me')}
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                setPickTarget('me');
+              }
+            }}
+            className="soft-tile"
+            style={{
+              padding: '9px 12px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 10,
+              cursor: 'pointer',
+              border:
+                pickTarget === 'me'
+                  ? '1.5px solid var(--accent-mint)'
+                  : '1px solid var(--border-subtle)',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+              {myChampion ? (
+                <>
+                  <img
+                    src={myChampion.imageUrl}
+                    alt={myChampion.nameEs}
+                    width={34}
+                    height={34}
+                    style={{ borderRadius: '50%', border: '2px solid var(--accent-mint)', objectFit: 'cover' }}
+                  />
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: '0.66rem', fontWeight: 800, color: 'var(--accent-mint)', textTransform: 'uppercase' }}>
+                      {t.yourChampion}
+                    </div>
+                    <div style={{ fontWeight: 800, fontSize: '0.9rem', color: 'var(--ink-primary)' }}>
+                      {lang === 'en' ? myChampion.nameEn : myChampion.nameEs}
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <div>
+                  <div style={{ fontSize: '0.66rem', fontWeight: 800, color: 'var(--accent-mint)', textTransform: 'uppercase' }}>
+                    {t.yourChampion}
+                  </div>
+                  <div style={{ fontSize: '0.82rem', color: 'var(--ink-secondary)', fontWeight: 600 }}>
+                    {lang === 'en' ? 'Click a champion below...' : 'Elige un campeón abajo...'}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {myChampion && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onSelectMyChampion(null);
+                  setPickTarget('me');
+                }}
+                aria-label={t.changeChampion}
+                style={{
+                  background: 'var(--bg-surface)',
+                  border: '1px solid var(--border-subtle)',
+                  borderRadius: '50%',
+                  width: 26,
+                  height: 26,
+                  color: 'var(--ink-secondary)',
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <X size={13} />
+              </button>
+            )}
+          </div>
+
+          {/* Enemy Team Slots (1 to 5) */}
+          <div
+            onClick={() => setPickTarget('enemy')}
+            className="soft-tile"
+            style={{
+              padding: '10px 12px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 8,
+              cursor: 'pointer',
+              border:
+                pickTarget === 'enemy'
+                  ? '1.5px solid var(--accent-violet)'
+                  : '1px solid var(--border-subtle)',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <Users size={14} color="var(--accent-violet)" />
+                <span style={{ fontSize: '0.72rem', fontWeight: 800, textTransform: 'uppercase', color: 'var(--accent-violet)' }}>
+                  {`${t.enemyTeamLabel} (${enemyTeam.length}/5)`}
+                </span>
+              </div>
+
+              {enemyTeam.length > 0 && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onChangeEnemyTeam([]);
+                    setPickTarget('enemy');
+                  }}
+                  className="secondary-pill-btn"
+                  style={{ padding: '3px 9px', fontSize: '0.7rem' }}
+                >
+                  <Trash2 size={11} />
+                  <span>{t.clearLabel}</span>
+                </button>
+              )}
+            </div>
+
+            {enemyTeam.length === 0 ? (
+              <div style={{ fontSize: '0.8rem', color: 'var(--ink-secondary)', fontWeight: 500 }}>
+                {t.enemyTeamEmpty}
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                {enemyTeam.map((enemy, idx) => {
+                  const name = lang === 'en' ? enemy.nameEn : enemy.nameEs;
+                  return (
+                    <div
+                      key={enemy.id}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 6,
+                        padding: '3px 6px 3px 4px',
+                        borderRadius: 999,
+                        background: 'var(--bg-surface)',
+                        border: `1.5px solid ${idx === 0 ? 'var(--accent-violet)' : 'var(--border-subtle)'}`,
+                      }}
+                    >
+                      <img
+                        src={enemy.imageUrl}
+                        alt={name}
+                        width={22}
+                        height={22}
+                        style={{ borderRadius: '50%', objectFit: 'cover' }}
+                      />
+                      <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--ink-primary)' }}>
+                        {name}
+                      </span>
+                      {idx === 0 && (
+                        <span
+                          style={{
+                            fontSize: '0.6rem',
+                            fontWeight: 800,
+                            padding: '1px 5px',
+                            borderRadius: 999,
+                            background: 'var(--accent-violet-soft)',
+                            color: 'var(--accent-violet)',
+                          }}
+                        >
+                          {t.laneLabel}
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleRemoveEnemy(enemy.id);
+                        }}
+                        aria-label={`Quitar ${name}`}
+                        style={{
+                          background: 'var(--bg-soft)',
+                          border: 'none',
+                          borderRadius: '50%',
+                          width: 18,
+                          height: 18,
+                          color: 'var(--ink-secondary)',
+                          cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                      >
+                        <X size={11} />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Mode Toggle + Search + Full Champion Icon Grid */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+            <button
+              type="button"
+              onClick={() => setPickTarget('me')}
+              className={`filter-pill ${pickTarget === 'me' ? 'active' : ''}`}
+              style={{ justifyContent: 'center', padding: '7px 10px', fontSize: '0.76rem' }}
+            >
+              {lang === 'en' ? '1. Pick Mine' : '1. Tu Campeón'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setPickTarget('enemy')}
+              className={`filter-pill ${pickTarget === 'enemy' ? 'active' : ''}`}
+              style={{ justifyContent: 'center', padding: '7px 10px', fontSize: '0.76rem' }}
+            >
+              {lang === 'en' ? `2. Enemies (${enemyTeam.length}/5)` : `2. Enemigos (${enemyTeam.length}/5)`}
+            </button>
+          </div>
+
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              padding: '0 12px',
+              background: 'var(--bg-soft)',
+              border: '1px solid var(--border-subtle)',
+              borderRadius: 'var(--radius-sm)',
+            }}
+          >
+            <Search size={15} color="var(--ink-secondary)" style={{ flexShrink: 0 }} />
+            <input
+              type="text"
+              value={gridQuery}
+              onChange={(e) => setGridQuery(e.target.value)}
+              placeholder={
+                pickTarget === 'me'
+                  ? t.yourChampPlaceholder
+                  : t.enemyChampPlaceholder
+              }
+              style={{
+                width: '100%',
+                background: 'transparent',
+                border: 'none',
+                outline: 'none',
+                color: 'var(--ink-primary)',
+                padding: '9px 0',
+                fontSize: '0.84rem',
+                fontWeight: 500,
+              }}
+            />
+            {gridQuery && (
+              <button
+                type="button"
+                onClick={() => setGridQuery('')}
+                style={{
+                  background: 'transparent',
+                  border: 'none',
+                  color: 'var(--ink-secondary)',
+                  cursor: 'pointer',
+                  padding: 2,
+                  display: 'inline-flex',
+                }}
+              >
+                <X size={14} />
+              </button>
+            )}
+          </div>
+
+          {/* All Champions Grid */}
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fill, minmax(56px, 1fr))',
+              gap: 6,
+              maxHeight: 330,
+              overflowY: 'auto',
+              paddingRight: 4,
+            }}
+          >
+            {filteredChampions.map((champ) => {
+              const name = lang === 'en' ? champ.nameEn : champ.nameEs;
+              const isMe = myChampion?.id === champ.id;
+              const enemyIdx = enemyTeam.findIndex((e) => e.id === champ.id);
+              const isEnemy = enemyIdx !== -1;
+              const disabledForMode =
+                (pickTarget === 'me' && isEnemy) ||
+                (pickTarget === 'enemy' && isMe) ||
+                (pickTarget === 'enemy' && !isEnemy && enemyTeam.length >= 5);
+
+              return (
+                <button
+                  key={champ.id}
+                  type="button"
+                  onClick={() => handleGridChampionClick(champ)}
+                  disabled={disabledForMode}
+                  title={name}
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    gap: 4,
+                    padding: '6px 4px',
+                    borderRadius: 12,
+                    background: isMe
+                      ? 'var(--accent-mint-soft)'
+                      : isEnemy
+                        ? 'var(--accent-violet-soft)'
+                        : 'var(--bg-soft)',
+                    border: isMe
+                      ? '1.5px solid var(--accent-mint)'
+                      : isEnemy
+                        ? '1.5px solid var(--accent-violet)'
+                        : '1px solid transparent',
+                    opacity: disabledForMode ? 0.35 : 1,
+                    cursor: disabledForMode ? 'not-allowed' : 'pointer',
+                    position: 'relative',
+                  }}
+                >
+                  <img
+                    src={champ.imageUrl}
+                    alt={name}
+                    width={38}
+                    height={38}
+                    style={{ borderRadius: 10, objectFit: 'cover', display: 'block' }}
+                    loading="lazy"
+                  />
+                  {(isMe || isEnemy) && (
+                    <span
+                      style={{
+                        position: 'absolute',
+                        top: 2,
+                        right: 2,
+                        padding: '1px 4px',
+                        borderRadius: 999,
+                        fontSize: '0.56rem',
+                        fontWeight: 800,
+                        background: isMe ? 'var(--accent-mint)' : 'var(--accent-violet)',
+                        color: '#ffffff',
+                      }}
+                    >
+                      {isMe ? (lang === 'en' ? 'YOU' : 'TÚ') : `E${enemyIdx + 1}`}
+                    </span>
+                  )}
+                  <span
+                    style={{
+                      width: '100%',
+                      fontSize: '0.66rem',
+                      fontWeight: 600,
+                      color: 'var(--ink-primary)',
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      textAlign: 'center',
+                    }}
+                  >
+                    {name}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {!teamAnalysis ? (
+        <section
+          className="surface-card compact-matchup-empty"
+          style={{
+            padding: '28px 24px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 16,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <div className="pastel-badge pastel-mint" style={{ width: 48, height: 48, borderRadius: 16 }}>
+              <Swords size={22} />
+            </div>
+            <div>
+              <div style={{ fontWeight: 800, fontSize: '1.1rem', color: 'var(--ink-primary)' }}>
+                {t.selectBothTitle}
+              </div>
+              <p style={{ margin: '2px 0 0', color: 'var(--ink-secondary)', fontSize: '0.86rem' }}>
+                {t.selectBothDesc}
+              </p>
+            </div>
+          </div>
+
+          <div className="grid-items" style={{ gap: 10 }}>
+            <div
+              className="soft-tile"
+              style={{
+                padding: '12px 14px',
+                border: myChampion ? '1.5px solid var(--accent-mint)' : '1px solid var(--border-subtle)',
+              }}
+            >
+              <div style={{ fontSize: '0.72rem', fontWeight: 800, color: 'var(--accent-mint)' }}>
+                {lang === 'en' ? 'STEP 1' : 'PASO 1'}
+              </div>
+              <div style={{ fontWeight: 700, fontSize: '0.92rem', color: 'var(--ink-primary)', marginTop: 2 }}>
+                {myChampion
+                  ? `${lang === 'en' ? myChampion.nameEn : myChampion.nameEs} ✓`
+                  : t.yourChampion}
+              </div>
+            </div>
+
+            <div
+              className="soft-tile"
+              style={{
+                padding: '12px 14px',
+                border: enemyTeam.length > 0 ? '1.5px solid var(--accent-violet)' : '1px solid var(--border-subtle)',
+              }}
+            >
+              <div style={{ fontSize: '0.72rem', fontWeight: 800, color: 'var(--accent-violet)' }}>
+                {lang === 'en' ? 'STEP 2' : 'PASO 2'}
+              </div>
+              <div style={{ fontWeight: 700, fontSize: '0.92rem', color: 'var(--ink-primary)', marginTop: 2 }}>
+                {lang === 'en'
+                  ? `Enemy Team (${enemyTeam.length}/5)`
+                  : `Equipo Enemigo (${enemyTeam.length}/5)`}
+              </div>
+            </div>
+          </div>
+        </section>
+      ) : (
+        <div className="build-results" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          {/* Matchup & Team Damage Profile Hero Summary (Shows immediately when enemies are picked!) */}
+          <section className="surface-card" style={{ padding: 20 }}>
+            <div
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 12,
+                marginBottom: 14,
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                <div style={{ display: 'flex', alignItems: 'center' }}>
+                  {myChampion && (
+                    <img
+                      src={myChampion.imageUrl}
+                      alt={myChampion.nameEs}
+                      width={46}
+                      height={46}
+                      style={{
+                        borderRadius: '50%',
+                        border: '2px solid var(--accent-mint)',
+                        boxShadow: 'var(--shadow-soft)',
+                      }}
+                    />
+                  )}
+                  {teamAnalysis.enemyTeam.map((en, idx) => (
+                    <img
+                      key={en.id}
+                      src={en.imageUrl}
+                      alt={en.nameEs}
+                      width={38}
+                      height={38}
+                      style={{
+                        borderRadius: '50%',
+                        border: '2px solid var(--avatar-ring)',
+                        marginLeft: myChampion || idx > 0 ? -10 : 0,
+                        boxShadow: 'var(--shadow-soft)',
+                      }}
+                    />
+                  ))}
+                </div>
+                <div>
+                  <div style={{ fontWeight: 800, fontSize: '1.05rem', color: 'var(--ink-primary)' }}>
+                    {myChampion
+                      ? `${lang === 'en' ? myChampion.nameEn : myChampion.nameEs} vs `
+                      : `${t.enemyTeamName}: `}
+                    {teamAnalysis.enemyTeam.length > 1
+                      ? `${teamAnalysis.enemyTeam.length} ${t.enemiesLabel}`
+                      : lang === 'en'
+                        ? teamAnalysis.enemyChampion.nameEn
+                        : teamAnalysis.enemyChampion.nameEs}
+                  </div>
+                  <div style={{ fontSize: '0.78rem', color: 'var(--ink-secondary)', fontWeight: 600 }}>
+                    {t.recommendedStrategy} {teamAnalysis.patch}
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                {teamAnalysis.threatTags.map((tag) => (
+                  <span
+                    key={tag}
+                    style={{
+                      fontSize: '0.73rem',
+                      fontWeight: 700,
+                      padding: '4px 10px',
+                      borderRadius: 999,
+                      background: 'var(--danger-soft)',
+                      color: 'var(--danger)',
+                    }}
+                  >
+                    {localizeText(tag, lang)}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            {/* AD / AP Team Damage Split Bar */}
+            <div className="soft-tile" style={{ padding: '10px 12px', marginBottom: 12 }}>
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  fontSize: '0.74rem',
+                  fontWeight: 800,
+                  marginBottom: 6,
+                }}
+              >
+                <span style={{ color: '#f59e0b' }}>
+                  {lang === 'en' ? 'Physical (AD)' : 'Daño Físico (AD)'} · {teamAnalysis.teamDamageProfile.adPct}%
+                </span>
+                <span style={{ color: '#6d5dfb' }}>
+                  {teamAnalysis.teamDamageProfile.apPct}% · {lang === 'en' ? 'Magic (AP)' : 'Daño Mágico (AP)'}
+                </span>
+              </div>
+              <div
+                style={{
+                  width: '100%',
+                  height: 8,
+                  borderRadius: 999,
+                  background: '#6d5dfb',
+                  overflow: 'hidden',
+                  display: 'flex',
+                }}
+              >
+                <div
+                  style={{
+                    width: `${teamAnalysis.teamDamageProfile.adPct}%`,
+                    height: '100%',
+                    background: '#f59e0b',
+                    transition: 'width 0.3s ease',
+                  }}
+                />
+              </div>
+            </div>
+
+            {myChampion && build ? (
+              <p style={{ margin: 0, fontSize: '0.92rem', color: 'var(--ink-primary)', fontWeight: 500 }}>
+                {localizeText(build.matchupSummaryEs, lang)}
+              </p>
+            ) : (
+              <div
+                style={{
+                  padding: '10px 12px',
+                  borderRadius: 12,
+                  background: 'var(--accent-violet-soft)',
+                  color: 'var(--accent-violet)',
+                  fontSize: '0.84rem',
+                  fontWeight: 700,
+                }}
+              >
+                {lang === 'en'
+                  ? 'Select "Your champion" above to generate your exact 6-item counter build against this team.'
+                  : 'Elige "Tu campeón" arriba para generar tu build exacta de 6 objetos contra este equipo.'}
+              </div>
+            )}
+          </section>
+
+          {build && (
+            <>
+          {/* Exact Step-by-Step Purchase Order */}
+          <section className="surface-card" style={{ padding: 20 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 14, flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <div className="pastel-badge pastel-violet">
+                  <Swords size={20} />
+                </div>
+                <div>
+                  <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 800, color: 'var(--ink-primary)' }}>
+                    {lang === 'en'
+                      ? `Exact Purchase Order (vs ${build.enemyChampion.nameEn})`
+                      : `Orden de Compra Exacto (vs ${build.enemyChampion.nameEs})`}
+                  </h3>
+                  <div style={{ fontSize: '0.78rem', color: 'var(--ink-secondary)' }}>
+                    {lang === 'en'
+                      ? 'Buy these items in this exact order for this matchup'
+                      : 'Compra estos objetos en este orden exacto para este matchup'}
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                {opggMatchupUrl && (
+                  <a
+                    href={opggMatchupUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="secondary-pill-btn"
+                    style={{ textDecoration: 'none', fontSize: '0.72rem' }}
+                  >
+                    {lang === 'en'
+                      ? `OP.GG vs ${build.enemyChampion.nameEn} ↗`
+                      : `OP.GG vs ${build.enemyChampion.nameEs} ↗`}
+                  </a>
+                )}
+                {opggBuild?.sourceUrl && (
+                  <a
+                    href={opggBuild.sourceUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="secondary-pill-btn"
+                    style={{ textDecoration: 'none', fontSize: '0.72rem' }}
+                  >
+                    OP.GG Build ↗
+                  </a>
+                )}
+              </div>
+            </div>
+
+            {/* Visual Quick Strip: 1 -> 2 -> 3 -> 4 -> 5 -> 6 */}
+            <div
+              className="soft-tile"
+              style={{
+                padding: '12px 14px',
+                marginBottom: 14,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 6,
+                overflowX: 'auto',
+              }}
+            >
+              {build.orderedBuild.map((step, idx) => {
+                const primaryName = lang === 'en' ? step.item.nameEn : step.item.nameEs;
+                const stageLabel = lang === 'en' ? step.stageEn : step.stageEs;
+                return (
+                  <div
+                    key={`strip-${step.stepNumber}-${step.item.id}`}
+                    style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}
+                  >
+                    <div
+                      style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        gap: 4,
+                        minWidth: 52,
+                      }}
+                    >
+                      <div style={{ position: 'relative' }}>
+                        <img
+                          src={step.item.imageUrl}
+                          alt={primaryName}
+                          width={40}
+                          height={40}
+                          title={primaryName}
+                          style={{
+                            borderRadius: 11,
+                            border: step.isMatchupSpecific
+                              ? '2px solid var(--accent-violet)'
+                              : '1px solid var(--border-subtle)',
+                            display: 'block',
+                          }}
+                        />
+                        <span
+                          style={{
+                            position: 'absolute',
+                            top: -5,
+                            right: -5,
+                            width: 17,
+                            height: 17,
+                            borderRadius: '50%',
+                            background: step.isMatchupSpecific ? 'var(--accent-violet)' : 'var(--pill-active-bg)',
+                            color: 'var(--pill-active-ink)',
+                            fontSize: '0.62rem',
+                            fontWeight: 800,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                          }}
+                        >
+                          {step.stepNumber}
+                        </span>
+                      </div>
+                      <span
+                        style={{
+                          fontSize: '0.65rem',
+                          fontWeight: 700,
+                          color: step.isMatchupSpecific ? 'var(--accent-violet)' : 'var(--ink-secondary)',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {stageLabel}
+                      </span>
+                    </div>
+                    {idx < build.orderedBuild.length - 1 && (
+                      <span
+                        aria-hidden="true"
+                        style={{
+                          color: 'var(--ink-muted)',
+                          fontWeight: 800,
+                          fontSize: '0.85rem',
+                          marginBottom: 16,
+                        }}
+                      >
+                        →
+                      </span>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Clean 1-Column Sequential List */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {build.orderedBuild.map((step) => {
+                const primaryName = lang === 'en' ? step.item.nameEn : step.item.nameEs;
+                const stageLabel = lang === 'en' ? step.stageEn : step.stageEs;
+                const reasonText = lang === 'en' ? step.reasonEn : localizeText(step.reasonEs, lang);
+
+                return (
+                  <div
+                    key={`${step.stepNumber}-${step.item.id}`}
+                    className="soft-tile"
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 12,
+                      padding: '11px 14px',
+                      border: step.isMatchupSpecific
+                        ? '1.5px solid var(--border-strong)'
+                        : '1px solid var(--border-subtle)',
+                    }}
+                  >
+                    <div
+                      style={{
+                        width: 28,
+                        height: 28,
+                        borderRadius: '50%',
+                        background: step.isMatchupSpecific ? 'var(--accent-violet)' : 'var(--pill-active-bg)',
+                        color: 'var(--pill-active-ink)',
+                        fontSize: '0.78rem',
+                        fontWeight: 800,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        flexShrink: 0,
+                      }}
+                    >
+                      {step.stepNumber}
+                    </div>
+
+                    <img
+                      src={step.item.imageUrl}
+                      alt={primaryName}
+                      width={44}
+                      height={44}
+                      style={{
+                        borderRadius: 11,
+                        border: '1px solid var(--border-subtle)',
+                        boxShadow: 'var(--shadow-soft)',
+                        flexShrink: 0,
+                      }}
+                    />
+
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                          <span style={{ fontWeight: 800, fontSize: '0.94rem', color: 'var(--ink-primary)' }}>
+                            {primaryName}
+                          </span>
+                          <span
+                            style={{
+                              fontSize: '0.68rem',
+                              fontWeight: 800,
+                              textTransform: 'uppercase',
+                              letterSpacing: '0.04em',
+                              padding: '2px 8px',
+                              borderRadius: 999,
+                              background: step.isMatchupSpecific
+                                ? 'var(--accent-violet-soft)'
+                                : 'var(--bg-surface)',
+                              color: step.isMatchupSpecific
+                                ? 'var(--accent-violet)'
+                                : 'var(--ink-secondary)',
+                            }}
+                          >
+                            {stageLabel}
+                          </span>
+                        </div>
+
+                        {step.item.goldTotal > 0 && (
+                          <span
+                            style={{
+                              fontSize: '0.74rem',
+                              fontWeight: 700,
+                              padding: '2px 8px',
+                              borderRadius: 999,
+                              background: 'var(--accent-amber-soft)',
+                              color: 'var(--accent-amber-ink)',
+                              whiteSpace: 'nowrap',
+                            }}
+                          >
+                            {step.item.goldTotal} {t.gold}
+                          </span>
+                        )}
+                      </div>
+
+                      <p style={{ margin: '3px 0 0', fontSize: '0.8rem', color: 'var(--ink-secondary)', fontWeight: 500 }}>
+                        {reasonText}
+                      </p>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* 2-Column Pastel Gameplan & Matchup Notes */}
+          <section className="surface-card" style={{ padding: 20 }}>
+            <h3
+              style={{
+                margin: '0 0 14px',
+                fontSize: '1rem',
+                fontWeight: 800,
+                color: 'var(--ink-primary)',
+              }}
+            >
+              {t.gameplanTitle}
+            </h3>
+            <div className="grid-items">
+              <div className="soft-tile" style={{ padding: 14 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
+                  <div className="pastel-badge pastel-mint" style={{ width: 34, height: 34, borderRadius: 11 }}>
+                    <Clock size={16} />
+                  </div>
+                  <div style={{ fontSize: '0.82rem', fontWeight: 800, color: 'var(--ink-primary)' }}>
+                    {t.earlyGame}
+                  </div>
+                </div>
+                <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--ink-secondary)', fontWeight: 500 }}>
+                  {localizeText(build.gameplanEs.early, lang)}
+                </p>
+              </div>
+
+              <div className="soft-tile" style={{ padding: 14 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
+                  <div className="pastel-badge pastel-amber" style={{ width: 34, height: 34, borderRadius: 11 }}>
+                    <Flame size={16} />
+                  </div>
+                  <div style={{ fontSize: '0.82rem', fontWeight: 800, color: 'var(--ink-primary)' }}>
+                    {t.midGame}
+                  </div>
+                </div>
+                <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--ink-secondary)', fontWeight: 500 }}>
+                  {localizeText(build.gameplanEs.mid, lang)}
+                </p>
+              </div>
+            </div>
+
+            <div className="soft-tile" style={{ padding: 14, marginTop: 12 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
+                <div className="pastel-badge pastel-pink" style={{ width: 34, height: 34, borderRadius: 11 }}>
+                  <Sparkles size={16} />
+                </div>
+                <div style={{ fontSize: '0.82rem', fontWeight: 800, color: 'var(--ink-primary)' }}>
+                  {t.lateGame}
+                </div>
+              </div>
+              <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--ink-secondary)', fontWeight: 500 }}>
+                {localizeText(build.gameplanEs.late, lang)}
+              </p>
+            </div>
+          </section>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

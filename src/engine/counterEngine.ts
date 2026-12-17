@@ -1,0 +1,1019 @@
+import { CHAMPION_PROFILES, type ChampTrait } from '../data/matchupKnowledge';
+import type {
+  BuildItemRecommendation,
+  ChampionData,
+  CounterBuildResult,
+  CounterPick,
+  ItemData,
+  Lane,
+  LaneThreatProfile,
+  OrderedBuildStep,
+  PatchDataset,
+  TierListEntry,
+} from '../types/lol';
+
+export function inferTraits(champ: ChampionData): ChampTrait[] {
+  const curated = CHAMPION_PROFILES[champ.id];
+  if (curated) {
+    return curated.traits;
+  }
+
+  const traits: ChampTrait[] = [];
+  const tags = champ.tags;
+
+  if (tags.includes('Tank') || champ.info.defense >= 7) {
+    traits.push('tanky');
+  }
+  if (tags.includes('Mage')) {
+    if (champ.info.magic >= 7) traits.push('burstAP');
+    if (champ.stats.attackrange >= 500) traits.push('poke');
+  }
+  if (tags.includes('Assassin')) {
+    traits.push('mobileDash');
+    if (champ.info.magic >= champ.info.attack) {
+      traits.push('burstAP');
+    } else {
+      traits.push('burstAD');
+    }
+  }
+  if (tags.includes('Marksman')) {
+    traits.push('autoAttacker', 'crit');
+  }
+  if (tags.includes('Fighter') && !traits.includes('burstAD')) {
+    traits.push('burstAD');
+  }
+  if (tags.includes('Support')) {
+    traits.push('ccHeavy', 'shielding');
+  }
+
+  return traits.length > 0 ? traits : ['burstAD'];
+}
+
+export function inferLanes(champ: ChampionData): Lane[] {
+  const curated = CHAMPION_PROFILES[champ.id];
+  if (curated) return curated.lanes;
+
+  const lanes: Lane[] = [];
+  const tags = champ.tags;
+  if (tags.includes('Marksman')) lanes.push('ADC');
+  if (tags.includes('Support')) lanes.push('SUPPORT');
+  if (tags.includes('Mage')) lanes.push('MID');
+  if (tags.includes('Assassin')) lanes.push('MID', 'JUNGLE');
+  if (tags.includes('Tank')) lanes.push('TOP', 'SUPPORT');
+  if (tags.includes('Fighter')) lanes.push('TOP', 'JUNGLE');
+
+  return lanes.length > 0 ? Array.from(new Set(lanes)) : ['MID'];
+}
+
+interface ArchetypeRule {
+  check: (traits: ChampTrait[], enemy: ChampionData) => boolean;
+  candidates: Array<{
+    id: string;
+    lanes: Lane[];
+    reasonEs: string;
+    tipsEs: string[];
+  }>;
+}
+
+const ARCHETYPE_COUNTER_RULES: ArchetypeRule[] = [
+  {
+    check: (traits) => traits.includes('tanky'),
+    candidates: [
+      {
+        id: 'Vayne',
+        lanes: ['TOP', 'ADC'],
+        reasonEs: 'Su W inflige daño verdadero porcentual a la vida máxima, derritiendo tanques.',
+        tipsEs: ['Prioriza velocidad de ataque y Hoja del Rey Arruinado.', 'Guarda tu E para cortar su iniciación.'],
+      },
+      {
+        id: 'Fiora',
+        lanes: ['TOP'],
+        reasonEs: 'Sus marcas vitales hacen daño verdadero porcentual y su W bloquea CC pesado.',
+        tipsEs: ['Devuelve su habilidad principal de control con tu W.', 'Presiona en split-push.'],
+      },
+      {
+        id: 'Gwen',
+        lanes: ['TOP', 'JUNGLE'],
+        reasonEs: 'Daño verdadero con Q, curación porcentual y R que atraviesa frontlines.',
+        tipsEs: ['Carga 4 acumulaciones de Q antes de intercambiar.', 'Usa W para evitar daño de poke externo.'],
+      },
+      {
+        id: 'Brand',
+        lanes: ['MID', 'SUPPORT'],
+        reasonEs: 'Su pasiva quema porcentaje de vida máxima y sinergiza con Tormento de Liandry.',
+        tipsEs: ['Mantén distancia y aplica pasiva de 3 golpes en peleas grupales.'],
+      },
+    ],
+  },
+  {
+    check: (traits) => traits.includes('mobileDash'),
+    candidates: [
+      {
+        id: 'Poppy',
+        lanes: ['TOP', 'JUNGLE', 'SUPPORT'],
+        reasonEs: 'Su W (Presencia Inquebrantable) detiene desplazamientos en seco y los deja aturdidos.',
+        tipsEs: ['Activa W justo cuando intente entrar con su dash.', 'Busca estamparlo contra muros con tu E.'],
+      },
+      {
+        id: 'Vex',
+        lanes: ['MID'],
+        reasonEs: 'Cada desplazamiento enemigo aplica marca de Penumbra y recarga su Miedo.',
+        tipsEs: ['Guarda tu W con Miedo para cortar su entrada en línea.'],
+      },
+      {
+        id: 'Lissandra',
+        lanes: ['MID'],
+        reasonEs: 'Control de masas instantáneo (W y R) que frena a campeones muy móviles.',
+        tipsEs: ['Usa R sobre el enemigo cuando salte hacia tu equipo.'],
+      },
+      {
+        id: 'Pantheon',
+        lanes: ['TOP', 'MID', 'SUPPORT'],
+        reasonEs: 'Aturdimiento point-and-click (W) imposible de esquivar con movilidad.',
+        tipsEs: ['Castiga con W + Q potenciada y bloquea su contraataque con E.'],
+      },
+    ],
+  },
+  {
+    check: (traits) => traits.includes('heavyHeal'),
+    candidates: [
+      {
+        id: 'Kled',
+        lanes: ['TOP'],
+        reasonEs: 'Su Q aplica 60% de Heridas Graves integradas sin depender de ítems tempranos.',
+        tipsEs: ['Engancha con E+Q y mantén la cuerda conectada para cortar su curación.'],
+      },
+      {
+        id: 'Varus',
+        lanes: ['ADC', 'MID'],
+        reasonEs: 'Su E aplica Heridas Graves en área y tiene burst porcentual para rematar.',
+        tipsEs: ['Tira E justo cuando quiera curarse en oleada o pelea.'],
+      },
+      {
+        id: 'Cassiopeia',
+        lanes: ['MID', 'TOP'],
+        reasonEs: 'Daño sostenido por segundo que supera curaciones prolongadas y castiga entradas.',
+        tipsEs: ['Usa tu W (Miasma) para impedir que use habilidades de movilidad mientras se cura.'],
+      },
+    ],
+  },
+  {
+    check: (traits) => traits.includes('poke') || traits.includes('burstAP'),
+    candidates: [
+      {
+        id: 'Fizz',
+        lanes: ['MID'],
+        reasonEs: 'Esquiva skillshots clave con su E y castiga a magos inmóviles desde nivel 6.',
+        tipsEs: ['Deja que empuje los primeros niveles y busca all-in al nivel 3 y 6.'],
+      },
+      {
+        id: 'Kassadin',
+        lanes: ['MID'],
+        reasonEs: 'Su pasiva mitiga daño mágico y desde nivel 6 presiona sin parar a magos.',
+        tipsEs: ['Juega con Segundo Aire y Escudo de Doran si tiene mucho poke.'],
+      },
+      {
+        id: 'Naafiri',
+        lanes: ['MID'],
+        reasonEs: 'Sus perros bloquean skillshots y su W garantiza el engage a distancia.',
+        tipsEs: ['Espera a que gaste su habilidad de CC antes de lanzarte con W.'],
+      },
+    ],
+  },
+  {
+    check: (traits) => traits.includes('autoAttacker') || traits.includes('crit'),
+    candidates: [
+      {
+        id: 'Malphite',
+        lanes: ['TOP', 'MID', 'SUPPORT'],
+        reasonEs: 'Escala con armadura y su E reduce drásticamente la velocidad de ataque rival.',
+        tipsEs: ['Prioriza Corazón Helado o Malla de Espinas para anular su DPS.'],
+      },
+      {
+        id: 'Rammus',
+        lanes: ['JUNGLE'],
+        reasonEs: 'Refleja el daño de ataques básicos rápidos con su W y Malla de Espinas.',
+        tipsEs: ['Provoca al tirador con E cuando active su steroid de velocidad de ataque.'],
+      },
+      {
+        id: 'Jax',
+        lanes: ['TOP', 'JUNGLE'],
+        reasonEs: 'Su E (Contraataque) esquiva el 100% de los ataques básicos durante 2 segundos.',
+        tipsEs: ['Salta con Q y activa E para forzar su Destello o matarlo.'],
+      },
+    ],
+  },
+];
+
+export function getCountersForChampion(
+  enemy: ChampionData,
+  dataset: PatchDataset,
+  laneFilter?: Lane | 'ALL',
+): CounterPick[] {
+  const results: CounterPick[] = [];
+  const seenIds = new Set<string>([enemy.id]);
+
+  const curated = CHAMPION_PROFILES[enemy.id];
+  if (curated) {
+    for (const entry of curated.counters) {
+      const champ = dataset.championsById[entry.id];
+      if (!champ || seenIds.has(champ.id)) continue;
+      if (laneFilter && laneFilter !== 'ALL' && !entry.lanes.includes(laneFilter)) {
+        continue;
+      }
+      seenIds.add(champ.id);
+      results.push({
+        champion: champ,
+        tier: entry.tier,
+        lanes: entry.lanes,
+        reasonEs: entry.reasonEs,
+        tipsEs: entry.tipsEs,
+        source: 'curated',
+      });
+    }
+  }
+
+  const enemyTraits = inferTraits(enemy);
+  for (const rule of ARCHETYPE_COUNTER_RULES) {
+    if (!rule.check(enemyTraits, enemy)) continue;
+    for (const cand of rule.candidates) {
+      const champ = dataset.championsById[cand.id];
+      if (!champ || seenIds.has(champ.id)) continue;
+      if (laneFilter && laneFilter !== 'ALL' && !cand.lanes.includes(laneFilter)) {
+        continue;
+      }
+      seenIds.add(champ.id);
+      results.push({
+        champion: champ,
+        tier: results.length < 2 ? 'S' : 'A',
+        lanes: cand.lanes,
+        reasonEs: cand.reasonEs,
+        tipsEs: cand.tipsEs,
+        source: 'meta-engine',
+      });
+      if (results.length >= 8) break;
+    }
+    if (results.length >= 8) break;
+  }
+
+  // Ensure at least 4 counters even under strict lane filter
+  if (results.length < 4 && laneFilter && laneFilter !== 'ALL') {
+    const fallbackByLane: Record<Lane, string[]> = {
+      TOP: ['Malphite', 'Fiora', 'Vayne', 'Garen', 'Jax'],
+      JUNGLE: ['Poppy', 'Warwick', 'Rammus', 'Graves', 'Vi'],
+      MID: ['Pantheon', 'Lissandra', 'Vex', 'Annie', 'Malzahar'],
+      ADC: ['Caitlyn', 'Draven', 'Ashe', 'Sivir', 'Jhin'],
+      SUPPORT: ['Morgana', 'Nautilus', 'Blitzcrank', 'Thresh', 'Lulu'],
+    };
+    for (const id of fallbackByLane[laneFilter]) {
+      const champ = dataset.championsById[id];
+      if (!champ || seenIds.has(champ.id)) continue;
+      seenIds.add(champ.id);
+      results.push({
+        champion: champ,
+        tier: 'A',
+        lanes: [laneFilter],
+        reasonEs: `Opción sólida en ${laneFilter} para responder al perfil de ${enemy.nameEs} (${enemy.tags.join(' / ')}).`,
+        tipsEs: ['Controla la oleada y juega alrededor de tus tiempos de enfriamiento.'],
+        source: 'meta-engine',
+      });
+      if (results.length >= 6) break;
+    }
+  }
+
+  return results.slice(0, 8);
+}
+
+type BuildClass =
+  | 'AD_BRUISER'
+  | 'AD_ASSASSIN'
+  | 'CRIT_MARKSMAN'
+  | 'AP_MAGE'
+  | 'AP_ASSASSIN'
+  | 'TANK'
+  | 'ENCHANTER';
+
+function classifyMyChampion(champ: ChampionData): BuildClass {
+  const tags = champ.tags;
+  const isAP = champ.info.magic > champ.info.attack;
+
+  if (tags.includes('Marksman')) return 'CRIT_MARKSMAN';
+  if (tags.includes('Support') && isAP && champ.info.defense < 6) return 'ENCHANTER';
+  if (tags.includes('Tank') && !tags.includes('Fighter')) return 'TANK';
+  if (tags.includes('Assassin')) return isAP ? 'AP_ASSASSIN' : 'AD_ASSASSIN';
+  if (tags.includes('Mage')) return 'AP_MAGE';
+  if (tags.includes('Fighter')) return isAP ? 'AP_MAGE' : 'AD_BRUISER';
+  return isAP ? 'AP_MAGE' : 'AD_BRUISER';
+}
+
+function findItem(
+  dataset: PatchDataset,
+  preferredIds: string[],
+  fallbackNameTerms: string[] = [],
+  minGold = 1800,
+): ItemData | null {
+  for (const id of preferredIds) {
+    const item = dataset.itemsById[id];
+    if (item && item.goldTotal > 0) return item;
+  }
+  if (fallbackNameTerms.length > 0) {
+    const lowerTerms = fallbackNameTerms.map((t) => t.toLowerCase());
+    const matches = dataset.items.filter(
+      (it) =>
+        it.goldTotal >= minGold &&
+        lowerTerms.some(
+          (term) =>
+            it.nameEn.toLowerCase().includes(term) ||
+            it.nameEs.toLowerCase().includes(term),
+        ),
+    );
+    const completed = matches.find((it) => !it.into || it.into.length === 0);
+    if (completed) return completed;
+    if (matches[0]) return matches[0];
+  }
+  return null;
+}
+
+export function getTeamCounterBuild(
+  myChamp: ChampionData,
+  enemies: ChampionData[],
+  dataset: PatchDataset,
+): CounterBuildResult {
+  const validEnemies = enemies.length > 0 ? enemies : [myChamp];
+  const primaryEnemy = validEnemies[0];
+  const myClass = classifyMyChampion(myChamp);
+
+  let apWeight = 0;
+  let adWeight = 0;
+  let healCount = 0;
+  let tankCount = 0;
+  let critOrAACount = 0;
+  let burstCount = 0;
+  let ccCount = 0;
+
+  for (const enemy of validEnemies) {
+    const traits = inferTraits(enemy);
+    const isAP = enemy.info.magic > enemy.info.attack || traits.includes('burstAP');
+    if (isAP) apWeight += Math.max(1, enemy.info.magic);
+    else adWeight += Math.max(1, enemy.info.attack);
+
+    if (traits.includes('heavyHeal')) healCount += 1;
+    if (traits.includes('tanky')) tankCount += 1;
+    if (traits.includes('crit') || traits.includes('autoAttacker')) critOrAACount += 1;
+    if (traits.includes('burstAP') || traits.includes('burstAD')) burstCount += 1;
+    if (traits.includes('ccHeavy')) ccCount += 1;
+  }
+
+  const totalWeight = Math.max(1, apWeight + adWeight);
+  const apPct = Math.round((apWeight / totalWeight) * 100);
+  const adPct = 100 - apPct;
+
+  const teamIsHeavyAP = apPct >= 55;
+  const teamIsHeavyAD = adPct >= 58;
+  const enemyIsHeavyHeal = healCount >= 1;
+  const enemyIsTanky = tankCount >= 1;
+  const enemyIsCritOrAA = critOrAACount >= 1;
+  const enemyIsBurst = burstCount >= 1;
+  const enemyHasHeavyCC = ccCount >= 1;
+
+  const threatTags: string[] = [];
+  if (validEnemies.length > 1) {
+    threatTags.push(`${adPct}% AD / ${apPct}% AP`);
+  } else if (teamIsHeavyAP) {
+    threatTags.push('Daño Mágico (AP)');
+  } else {
+    threatTags.push('Daño Físico (AD)');
+  }
+  if (healCount > 0) threatTags.push(healCount > 1 ? `Curación Alta (x${healCount})` : 'Curación Alta');
+  if (tankCount > 0) threatTags.push(tankCount > 1 ? `Tanques (x${tankCount})` : 'Tanque / Armadura');
+  if (critOrAACount > 0) threatTags.push(critOrAACount > 1 ? `Crítico / AA (x${critOrAACount})` : 'Crítico / Vel. Ataque');
+  if (burstCount > 0) threatTags.push('Burst / Explosivo');
+  if (ccCount > 0) threatTags.push(ccCount > 1 ? `CC Pesado (x${ccCount})` : 'Control de Masas (CC)');
+
+  const targetLabel =
+    validEnemies.length > 1
+      ? `el equipo enemigo (${validEnemies.map((e) => e.nameEs).join(', ')})`
+      : primaryEnemy.nameEs;
+
+  // 1. Boots selection
+  let bootsRec: BuildItemRecommendation | null = null;
+  if (teamIsHeavyAP || ccCount >= 2 || (validEnemies.length === 1 && enemyHasHeavyCC)) {
+    const mercs = findItem(dataset, ['3111'], ["Mercury's Treads", 'Mercurio'], 900);
+    if (mercs) {
+      bootsRec = {
+        item: mercs,
+        category: 'boots',
+        priority: 1,
+        reasonEs: enemyHasHeavyCC
+          ? `Tenacidad y resistencia mágica clave contra el CC y daño mágico de ${targetLabel}.`
+          : `Mitiga el alto porcentaje de daño mágico (${apPct}% AP) de ${targetLabel}.`,
+      };
+    }
+  } else if (
+    myClass === 'AD_BRUISER' ||
+    myClass === 'TANK' ||
+    critOrAACount >= 2 ||
+    teamIsHeavyAD
+  ) {
+    const steelcaps = findItem(dataset, ['3047'], ['Plated Steelcaps', 'Punteras de Acero'], 900);
+    if (steelcaps) {
+      bootsRec = {
+        item: steelcaps,
+        category: 'boots',
+        priority: 1,
+        reasonEs: `Reduce el daño de ataques básicos y presión física (${adPct}% AD) frente a ${targetLabel}.`,
+      };
+    }
+  }
+
+  if (!bootsRec) {
+    const fallbackBoots =
+      myClass === 'AP_MAGE' || myClass === 'AP_ASSASSIN'
+        ? findItem(dataset, ['3020'], ["Sorcerer's Shoes", 'Hechicero'], 900)
+        : myClass === 'CRIT_MARKSMAN'
+          ? findItem(dataset, ['3006'], ["Berserker's Greaves", 'Berserker'], 900)
+          : findItem(dataset, ['3158'], ['Ionian Boots', 'Jonias'], 900);
+    if (fallbackBoots) {
+      bootsRec = {
+        item: fallbackBoots,
+        category: 'boots',
+        priority: 1,
+        reasonEs: 'Botas ofensivas estándar para maximizar tu ritmo de pelea.',
+      };
+    }
+  }
+
+  // 2. Anti-Counter Items (directly countering the enemy team)
+  const antiCounterItems: BuildItemRecommendation[] = [];
+  const usedIds = new Set<string>();
+
+  const pushUnique = (
+    list: BuildItemRecommendation[],
+    item: ItemData | null,
+    category: BuildItemRecommendation['category'],
+    reasonEs: string,
+  ) => {
+    if (!item || usedIds.has(item.id)) return;
+    usedIds.add(item.id);
+    list.push({ item, category, priority: list.length + 1, reasonEs });
+  };
+
+  if (enemyIsHeavyHeal) {
+    if (myClass === 'TANK') {
+      pushUnique(
+        antiCounterItems,
+        findItem(dataset, ['3075', '3076'], ['Thornmail', 'Malla de Espinas', 'Bramble']),
+        'anti-counter',
+        `Aplica Heridas Graves cuando ${targetLabel} te golpee, cortando su curación.`,
+      );
+    } else if (myClass === 'AP_MAGE' || myClass === 'AP_ASSASSIN' || myClass === 'ENCHANTER') {
+      pushUnique(
+        antiCounterItems,
+        findItem(dataset, ['3165', '3916'], ['Morellonomicon', 'Orbe del Olvido']),
+        'anti-counter',
+        `Reduce en 40% la curación de ${targetLabel} con tus habilidades.`,
+      );
+    } else if (myClass === 'CRIT_MARKSMAN') {
+      pushUnique(
+        antiCounterItems,
+        findItem(dataset, ['3033'], ['Mortal Reminder', 'Recordatorio Mortal']),
+        'anti-counter',
+        `Combina penetración de armadura con Heridas Graves contra ${targetLabel}.`,
+      );
+    } else {
+      pushUnique(
+        antiCounterItems,
+        findItem(dataset, ['6609', '3123'], ['Chempunk Chainsword', 'Espada Sierra']),
+        'anti-counter',
+        `Corta la regeneración y robo de vida de ${targetLabel} en cada pelea.`,
+      );
+    }
+  }
+
+  if (enemyIsTanky) {
+    if (myClass === 'CRIT_MARKSMAN') {
+      pushUnique(
+        antiCounterItems,
+        findItem(dataset, ['3036', '3153'], ["Lord Dominik's Regards", 'Recuerdos de Lord Dominik']),
+        'anti-counter',
+        `Penetración de armadura esencial para atravesar la frontline (${tankCount} tanque/s).`,
+      );
+    } else if (myClass === 'AD_BRUISER' || myClass === 'AD_ASSASSIN') {
+      pushUnique(
+        antiCounterItems,
+        findItem(dataset, ['3071', '3153'], ['Black Cleaver', 'Cuchilla Oscura']),
+        'anti-counter',
+        `Tritura la armadura enemiga y te da vida + movilidad para peleas largas.`,
+      );
+    } else if (myClass === 'AP_MAGE' || myClass === 'AP_ASSASSIN') {
+      pushUnique(
+        antiCounterItems,
+        findItem(dataset, ['6653', '3135'], ["Liandry's Torment", 'Tormento de Liandry']),
+        'anti-counter',
+        `Quema vida máxima por segundo, ideal contra la frontline rival.`,
+      );
+    }
+  }
+
+  if (enemyIsBurst) {
+    if (myClass === 'AP_MAGE' || myClass === 'AP_ASSASSIN') {
+      pushUnique(
+        antiCounterItems,
+        findItem(dataset, ['3157'], ["Zhonya's Hourglass", 'Reloj de Arena de Zhonya']),
+        'anti-counter',
+        `Su activa de estasis anula el combo explosivo de ${targetLabel}.`,
+      );
+    } else if (teamIsHeavyAP && (myClass === 'AD_BRUISER' || myClass === 'AD_ASSASSIN' || myClass === 'CRIT_MARKSMAN')) {
+      pushUnique(
+        antiCounterItems,
+        findItem(dataset, ['3156'], ['Maw of Malmortius', 'Fauces de Malmortius']),
+        'anti-counter',
+        `Escudo anti-magia salvavidas para sobrevivir al burst AP (${apPct}% AP).`,
+      );
+    } else if (!teamIsHeavyAP && myClass === 'AD_BRUISER') {
+      pushUnique(
+        antiCounterItems,
+        findItem(dataset, ['6333', '3053'], ["Death's Dance", 'Baile de la Muerte']),
+        'anti-counter',
+        `Convierte el daño físico explosivo (${adPct}% AD) en sangrado manejable.`,
+      );
+    } else if (myClass === 'TANK') {
+      pushUnique(
+        antiCounterItems,
+        teamIsHeavyAP
+          ? findItem(dataset, ['2504', '4401'], ['Kaenic Rookern', 'Fuerza de la Naturaleza'])
+          : findItem(dataset, ['3110', '3143'], ['Frozen Heart', 'Corazón Helado']),
+        'anti-counter',
+        teamIsHeavyAP
+          ? `Escudo mágico masivo para absorber el daño mágico enemigo.`
+          : `Armadura pura y reducción de daño físico frente a ${targetLabel}.`,
+      );
+    }
+  }
+
+  if (enemyIsCritOrAA && antiCounterItems.length < 2) {
+    if (myClass === 'TANK' || myClass === 'AD_BRUISER') {
+      pushUnique(
+        antiCounterItems,
+        findItem(dataset, ['3143', '3110'], ["Randuin's Omen", 'Presagio de Randuin']),
+        'anti-counter',
+        `Reduce el daño de golpes críticos y velocidad de ataque rival.`,
+      );
+    }
+  }
+
+  // Ensure at least 1 anti-counter item
+  if (antiCounterItems.length === 0) {
+    const fallbackAnti = teamIsHeavyAP
+      ? findItem(dataset, ['3156', '3102', '2504'], ['Malmortius', "Banshee's Veil", 'Kaenic'])
+      : findItem(dataset, ['3157', '3026', '3110'], ["Zhonya's", 'Guardian Angel', 'Frozen Heart']);
+    pushUnique(
+      antiCounterItems,
+      fallbackAnti,
+      'anti-counter',
+      `Te da defensa específica contra el perfil principal de ${targetLabel}.`,
+    );
+  }
+
+  // 3. Core items for myChampion's class
+  const coreItems: BuildItemRecommendation[] = [];
+  const corePoolByClass: Record<BuildClass, Array<{ ids: string[]; terms: string[]; reason: string }>> = {
+    AD_BRUISER: [
+      { ids: ['3078', '6630', '6610'], terms: ['Trinity Force', 'Sundered Sky'], reason: 'Núcleo de daño, vida y aceleración para duelos.' },
+      { ids: ['3053', '6333'], terms: ["Sterak's Gage", 'Calibrador de Sterak'], reason: 'Escudo y tenacidad para aguantar peleas en equipo.' },
+      { ids: ['3153', '3074'], terms: ['Blade of the Ruined King', 'Ravenous Hydra'], reason: 'Presión constante de daño sostenido y limpieza.' },
+    ],
+    AD_ASSASSIN: [
+      { ids: ['3142', '6692'], terms: ["Youmuu's Ghostblade", 'Eclipse'], reason: 'Letalidad y velocidad para rotar y castigar.' },
+      { ids: ['6694', '3814'], terms: ["Serylda's Grudge", 'Edge of Night'], reason: 'Penetración y utilidad para asegurar asesinatos.' },
+      { ids: ['6697', '3179'], terms: ['Hubris', 'Opportuniy'], reason: 'Snowball de daño físico explosivo.' },
+    ],
+    CRIT_MARKSMAN: [
+      { ids: ['3031', '6672'], terms: ['Infinity Edge', 'Kraken Slayer'], reason: 'Pico de daño principal para tiradores.' },
+      { ids: ['3046', '3087', '3085'], terms: ['Phantom Dancer', 'Statikk Shiv'], reason: 'Velocidad de ataque y movilidad para kiting.' },
+      { ids: ['3072', '3032'], terms: ['Bloodthirster', 'Yun Tal'], reason: 'Sustento y daño continuo en teamfights.' },
+    ],
+    AP_MAGE: [
+      { ids: ['6655', '3089'], terms: ["Luden's Companion", 'Rabadon'], reason: 'Maná, aceleración y poder de habilidad base.' },
+      { ids: ['4645', '3116'], terms: ['Shadowflame', 'Rylai'], reason: 'Penetración mágica plana y presión de burst.' },
+      { ids: ['3089', '3135'], terms: ["Rabadon's Deathcap", 'Void Staff'], reason: 'Escalado masivo de daño mágico hacia late game.' },
+    ],
+    AP_ASSASSIN: [
+      { ids: ['3152', '4646'], terms: ['Hextech Rocketbelt', 'Stormsurge'], reason: 'Movilidad y burst inmediato para entrar al objetivo.' },
+      { ids: ['3100', '4645'], terms: ['Lich Bane', 'Shadowflame'], reason: 'Amplifica el combo de habilidades + básico.' },
+      { ids: ['3089', '3135'], terms: ["Rabadon's Deathcap"], reason: 'Asegura one-shot en objetivos prioritarios.' },
+    ],
+    TANK: [
+      { ids: ['3068', '6662'], terms: ['Sunfire Aegis', 'Iceborn Gauntlet'], reason: 'Limpieza de oleadas y daño constante en cuerpo a cuerpo.' },
+      { ids: ['3084', '3083'], terms: ['Heartsteel', 'Warmog'], reason: 'Reserva masiva de vida para aguantar línea frontal.' },
+      { ids: ['3742', '6665'], terms: ["Dead Man's Plate", 'Jak\'Sho'], reason: 'Armadura, resistencia mágica y velocidad de mapa.' },
+    ],
+    ENCHANTER: [
+      { ids: ['3504', '6617'], terms: ['Ardent Censer', 'Moonstone Renewer'], reason: 'Potencia curaciones, escudos y DPS de tu aliado.' },
+      { ids: ['3222', '3107'], terms: ['Redemption', 'Mikael'], reason: 'Utilidad grupal para salvar al equipo de iniciaciones.' },
+      { ids: ['2065', '3011'], terms: ["Shurelya's Battlesong"], reason: 'Velocidad de movimiento para reposicionar al equipo.' },
+    ],
+  };
+
+  for (const entry of corePoolByClass[myClass]) {
+    pushUnique(
+      coreItems,
+      findItem(dataset, entry.ids, entry.terms),
+      'core',
+      entry.reason,
+    );
+  }
+
+  // 4. Situational finishing items
+  const situationalItems: BuildItemRecommendation[] = [];
+  if (myClass === 'CRIT_MARKSMAN' || myClass === 'AD_ASSASSIN' || myClass === 'AD_BRUISER') {
+    pushUnique(
+      situationalItems,
+      findItem(dataset, ['3026'], ['Guardian Angel', 'Ángel Guardián']),
+      'situational',
+      'Segunda vida crucial para peleas decisivas en objetivos.',
+    );
+  }
+  if (enemyHasHeavyCC && (myClass === 'CRIT_MARKSMAN' || myClass === 'AD_BRUISER')) {
+    pushUnique(
+      situationalItems,
+      findItem(dataset, ['3139'], ['Mercurial Scimitar', 'Cimitarra Mercurial']),
+      'situational',
+      `Limpia el control de masas clave enemigo.`,
+    );
+  } else if (myClass === 'AP_MAGE' || myClass === 'AP_ASSASSIN') {
+    pushUnique(
+      situationalItems,
+      findItem(dataset, ['3102'], ["Banshee's Veil", 'Velo de la Banshee']),
+      'situational',
+      `Bloquea la primera habilidad clave enemiga.`,
+    );
+  }
+
+  const damageFocus =
+    teamIsHeavyAP
+      ? `su alto daño mágico (${apPct}% AP)`
+      : teamIsHeavyAD
+        ? `su presión física (${adPct}% AD)`
+        : `su daño mixto (${adPct}% AD / ${apPct}% AP)`;
+
+  // 5. Literal step-by-step purchase order for this matchup
+  const orderedBuild: OrderedBuildStep[] = [];
+  const orderedUsedIds = new Set<string>();
+
+  const pushOrderStep = (
+    stageEs: string,
+    stageEn: string,
+    item: ItemData | null,
+    reasonEs: string,
+    reasonEn: string,
+    isMatchupSpecific = false,
+  ) => {
+    if (!item || orderedUsedIds.has(item.id)) return;
+    orderedUsedIds.add(item.id);
+    orderedBuild.push({
+      stepNumber: orderedBuild.length + 1,
+      stageEs,
+      stageEn,
+      item,
+      reasonEs,
+      reasonEn,
+      isMatchupSpecific,
+    });
+  };
+
+  // Step: Starter item
+  const primaryEnemyTraits = inferTraits(primaryEnemy);
+  const enemyPokes = primaryEnemyTraits.includes('poke');
+  const starterItem =
+    myClass === 'ENCHANTER'
+      ? findItem(dataset, ['3865'], ['World Atlas', 'Atlas Mundial'], 350)
+      : enemyPokes && (myClass === 'AD_BRUISER' || myClass === 'TANK' || myClass === 'AD_ASSASSIN' || myClass === 'AP_ASSASSIN')
+        ? findItem(dataset, ['1054'], ["Doran's Shield", 'Escudo de Doran'], 350)
+        : myClass === 'AP_MAGE' || myClass === 'AP_ASSASSIN'
+          ? findItem(dataset, ['1056'], ["Doran's Ring", 'Anillo de Doran'], 350)
+          : findItem(dataset, ['1055'], ["Doran's Blade", 'Espada de Doran'], 350);
+
+  pushOrderStep(
+    'Inicial',
+    'Starter',
+    starterItem,
+    enemyPokes
+      ? `Aguanta el desgaste temprano de ${primaryEnemy.nameEs} sin perder súbditos.`
+      : `Objeto inicial estándar para ganar intercambios en los primeros niveles.`,
+    enemyPokes
+      ? `Survive ${primaryEnemy.nameEn}'s early poke without losing CS.`
+      : `Standard starter item to win early lane trades.`,
+    enemyPokes,
+  );
+
+  // Step: First Recall Component
+  const primaryEnemyIsAP =
+    primaryEnemy.info.magic > primaryEnemy.info.attack || primaryEnemyTraits.includes('burstAP');
+  let earlyComponent: ItemData | null = null;
+  let earlyReasonEs = '';
+  let earlyReasonEn = '';
+  let earlyIsCounter = false;
+
+  if (primaryEnemyTraits.includes('heavyHeal')) {
+    earlyIsCounter = true;
+    if (myClass === 'TANK') {
+      earlyComponent = findItem(dataset, ['3076'], ['Bramble Vest', 'Chaleco de Zarzas'], 700);
+    } else if (myClass === 'AP_MAGE' || myClass === 'AP_ASSASSIN' || myClass === 'ENCHANTER') {
+      earlyComponent = findItem(dataset, ['3916'], ['Oblivion Orb', 'Orbe del Olvido'], 700);
+    } else {
+      earlyComponent = findItem(dataset, ['3123'], ["Executioner's Calling", 'Llamado del Verdugo'], 700);
+    }
+    earlyReasonEs = `Cómpralo en tu primer regreso para cortar la curación de ${primaryEnemy.nameEs}.`;
+    earlyReasonEn = `Buy on first recall to cut ${primaryEnemy.nameEn}'s healing.`;
+  } else if (primaryEnemyIsAP && (myClass === 'AD_BRUISER' || myClass === 'AD_ASSASSIN' || myClass === 'TANK')) {
+    earlyIsCounter = true;
+    earlyComponent = findItem(dataset, ['1033', '3155'], ['Null-Magic Mantle', 'Hexdrinker', 'Sorbechizos'], 400);
+    earlyReasonEs = `Resistencia mágica barata para anular el pico de nivel 6 de ${primaryEnemy.nameEs}.`;
+    earlyReasonEn = `Cheap magic resist to survive ${primaryEnemy.nameEn}'s level 6 spike.`;
+  } else if (!primaryEnemyIsAP && (myClass === 'AP_MAGE' || myClass === 'AP_ASSASSIN')) {
+    earlyIsCounter = true;
+    earlyComponent = findItem(dataset, ['3191', '1029'], ["Seeker's Armguard", 'Cloth Armor'], 300);
+    earlyReasonEs = `Armadura temprana para sobrevivir al daño físico de ${primaryEnemy.nameEs}.`;
+    earlyReasonEn = `Early armor to survive ${primaryEnemy.nameEn}'s physical damage.`;
+  } else if (myClass === 'AP_MAGE') {
+    earlyComponent = findItem(dataset, ['3802'], ['Lost Chapter', 'Capítulo Perdido'], 900);
+    earlyReasonEs = 'Maná y aceleración para empujar la oleada y responder en línea.';
+    earlyReasonEn = 'Mana and haste to match waveclear in lane.';
+  } else if (myClass === 'AD_BRUISER') {
+    earlyComponent = findItem(dataset, ['3057', '3044'], ['Sheen', 'Phage', 'Brillo'], 700);
+    earlyReasonEs = 'Componente de daño y vida para ganar intercambios cortos.';
+    earlyReasonEn = 'Core component for stronger short trades in lane.';
+  }
+
+  pushOrderStep(
+    '1.º Back',
+    '1st Recall',
+    earlyComponent,
+    earlyReasonEs,
+    earlyReasonEn,
+    earlyIsCounter,
+  );
+
+  // Step: Boots
+  if (bootsRec) {
+    pushOrderStep(
+      'Botas',
+      'Boots',
+      bootsRec.item,
+      bootsRec.reasonEs,
+      bootsRec.reasonEs,
+      true,
+    );
+  }
+
+  // Step: 1st Complete Item (Primary Core)
+  if (coreItems[0]) {
+    pushOrderStep(
+      '1.º Ítem',
+      '1st Item',
+      coreItems[0].item,
+      coreItems[0].reasonEs,
+      coreItems[0].reasonEs,
+      false,
+    );
+  }
+
+  // Step: 2nd Complete Item (Primary Anti-Counter!)
+  if (antiCounterItems[0]) {
+    pushOrderStep(
+      '2.º Ítem',
+      '2nd Item',
+      antiCounterItems[0].item,
+      antiCounterItems[0].reasonEs,
+      antiCounterItems[0].reasonEs,
+      true,
+    );
+  }
+
+  // Step: 3rd, 4th, 5th Complete Items (Remaining Core + Team Anti-Counter + Situational)
+  const remainingPool = [
+    ...antiCounterItems.slice(1),
+    ...coreItems.slice(1),
+    ...situationalItems,
+  ];
+  const stageLabelsEs = ['3.º Ítem', '4.º Ítem', '5.º Ítem'];
+  const stageLabelsEn = ['3rd Item', '4th Item', '5th Item'];
+  let nextIdx = 0;
+
+  for (const rec of remainingPool) {
+    if (nextIdx >= stageLabelsEs.length) break;
+    if (orderedUsedIds.has(rec.item.id)) continue;
+    pushOrderStep(
+      stageLabelsEs[nextIdx],
+      stageLabelsEn[nextIdx],
+      rec.item,
+      rec.reasonEs,
+      rec.reasonEs,
+      rec.category === 'anti-counter' || rec.category === 'situational',
+    );
+    nextIdx += 1;
+  }
+
+  return {
+    myChampion: myChamp,
+    enemyChampion: primaryEnemy,
+    enemyTeam: validEnemies,
+    teamDamageProfile: {
+      adPct,
+      apPct,
+      tankCount,
+      healCount,
+      ccCount,
+    },
+    patch: dataset.version,
+    matchupSummaryEs: `Con ${myChamp.nameEs} frente a ${targetLabel}, prioriza mitigar ${damageFocus}${enemyIsHeavyHeal ? ' y cortar su curación temprana' : ''}${enemyIsTanky ? ' mientras escalas penetración porcentual' : ''}.`,
+    threatTags,
+    boots: bootsRec,
+    antiCounterItems,
+    coreItems,
+    situationalItems,
+    orderedBuild,
+    gameplanEs: {
+      early: enemyIsHeavyHeal
+        ? 'No fuerces trades largos antes de tener componente de Heridas Graves; farmea seguro y castiga sus enfriamientos.'
+        : 'Respeta su pico de nivel 2-3 y compra tus botas defensivas en el primer o segundo regreso a base.',
+      mid: `Completa tu primer ítem core + ítem anti-counter antes de pelear objetivos (Dragón / Heraldo) contra ${primaryEnemy.nameEs} y su equipo.`,
+      late: 'Juega alrededor de tu rol en teamfight y guarda tu ítem defensivo/activa para neutralizar la mayor amenaza enemiga.',
+    },
+  };
+}
+
+export function getCounterBuild(
+  myChamp: ChampionData,
+  enemyChamp: ChampionData,
+  dataset: PatchDataset,
+): CounterBuildResult {
+  return getTeamCounterBuild(myChamp, [enemyChamp], dataset);
+}
+
+const META_BONUS_CHAMPS: Record<string, number> = {
+  Aatrox: 16,
+  Ahri: 15,
+  Jinx: 15,
+  LeeSin: 14,
+  Thresh: 14,
+  Vayne: 14,
+  Sylas: 15,
+  Vex: 13,
+  Poppy: 14,
+  Darius: 13,
+  Caitlyn: 14,
+  Orianna: 13,
+  Viego: 14,
+  Camille: 13,
+  Fiora: 14,
+  Yasuo: 11,
+  Yone: 12,
+  Kaisa: 14,
+  Nautilus: 13,
+  Morgana: 12,
+};
+
+export function getPatchTierList(
+  dataset: PatchDataset,
+  laneFilter: Lane | 'ALL' = 'ALL',
+): TierListEntry[] {
+  const scored = dataset.champions
+    .map((champ) => {
+      const lanes = inferLanes(champ);
+      if (laneFilter !== 'ALL' && !lanes.includes(laneFilter)) {
+        return null;
+      }
+
+      const traits = inferTraits(champ);
+      const curatedBoost = CHAMPION_PROFILES[champ.id] ? 8 : 0;
+      const metaBoost = META_BONUS_CHAMPS[champ.id] ?? 0;
+      const statScore =
+        Math.max(champ.info.attack, champ.info.magic) * 2.2 +
+        champ.info.defense * 1.4 +
+        (champ.stats.movespeed >= 340 ? 4 : 0) +
+        (champ.stats.attackrange >= 550 ? 4 : 0) +
+        traits.length * 2.5;
+
+      const totalScore = Math.round(statScore + curatedBoost + metaBoost);
+
+      return {
+        champion: champ,
+        score: totalScore,
+        lanes,
+        roleSummary: champ.tags.join(' · '),
+      };
+    })
+    .filter((entry): entry is Omit<TierListEntry, 'tier'> => entry !== null)
+    .sort((a, b) => b.score - a.score);
+
+  const total = scored.length;
+  return scored.map((entry, idx) => {
+    const pct = total > 0 ? idx / total : 1;
+    const tier: TierListEntry['tier'] =
+      pct < 0.12 ? 'S+' : pct < 0.34 ? 'S' : pct < 0.68 ? 'A' : 'B';
+    return {
+      ...entry,
+      tier,
+    };
+  });
+}
+
+export function getLaneThreatProfile(enemy: ChampionData): LaneThreatProfile {
+  const traits = inferTraits(enemy);
+  let score = 38;
+
+  if (traits.includes('heavyHeal')) score += 14;
+  if (traits.includes('burstAD') || traits.includes('burstAP')) score += 14;
+  if (traits.includes('ccHeavy')) score += 10;
+  if (traits.includes('poke')) score += 10;
+  if (traits.includes('mobileDash')) score += 10;
+  if (traits.includes('tanky')) score += 6;
+  if (enemy.stats.attackrange >= 550) score += 6;
+  if (CHAMPION_PROFILES[enemy.id]) score += 6;
+
+  score = Math.min(96, Math.max(24, score));
+
+  const level: LaneThreatProfile['level'] =
+    score >= 70 ? 'hard' : score >= 48 ? 'medium' : 'easy';
+
+  const labelEs =
+    level === 'hard'
+      ? 'Peligro Alto en Línea'
+      : level === 'medium'
+        ? 'Matchup Exigente'
+        : 'Línea Manejable';
+  const labelEn =
+    level === 'hard'
+      ? 'High Lane Threat'
+      : level === 'medium'
+        ? 'Skill Matchup'
+        : 'Manageable Lane';
+
+  const isEarlyBully =
+    traits.includes('burstAD') ||
+    enemy.id === 'Darius' ||
+    enemy.id === 'Pantheon' ||
+    enemy.id === 'Draven' ||
+    enemy.id === 'Sett';
+  const isLateScaler =
+    traits.includes('crit') ||
+    enemy.id === 'Kayle' ||
+    enemy.id === 'Kassadin' ||
+    enemy.id === 'Vayne' ||
+    enemy.id === 'Jinx';
+
+  const powerSpikeEs = isEarlyBully
+    ? 'Pico: Nv. 1–3 (Early fuerte)'
+    : isLateScaler
+      ? 'Pico: Late Game (2–3+ ítems)'
+      : 'Pico: Nv. 6 (Definitiva)';
+  const powerSpikeEn = isEarlyBully
+    ? 'Spike: Lv. 1–3 (Early bully)'
+    : isLateScaler
+      ? 'Spike: Late Game (2–3+ items)'
+      : 'Spike: Lv. 6 (Ultimate)';
+
+  let goldenRuleEs =
+    'Castiga sus enfriamientos largos después de que gaste habilidades en la oleada.';
+  let goldenRuleEn =
+    'Punish long cooldowns right after they spend abilities on the wave.';
+  let avoidEs = 'No pelees en desventaja de súbditos ni sin visión del jungla.';
+  let avoidEn = 'Avoid fighting inside enemy minion waves or without river vision.';
+
+  if (traits.includes('heavyHeal')) {
+    goldenRuleEs = 'Corta su curación temprano (Heridas Graves / Prender) antes de all-in.';
+    goldenRuleEn = 'Apply Grievous Wounds / Ignite early before committing to an all-in.';
+    avoidEs = 'Evita intercambios largos si no tienes ventaja de vida o cortacuras.';
+    avoidEn = 'Avoid extended trades without anti-heal or a clear HP lead.';
+  } else if (traits.includes('poke')) {
+    goldenRuleEs = 'Usa botas tempranas, Segundo Aire y busca all-in cuando falle su CC.';
+    goldenRuleEn = 'Get early boots, Second Wind, and all-in when their key CC is down.';
+    avoidEs = 'No te quedes con poca vida bajo torre recibiendo desgaste gratis.';
+    avoidEn = 'Do not sit at low HP under tower taking free poke.';
+  } else if (traits.includes('mobileDash')) {
+    goldenRuleEs = 'Guarda tu control de masas (CC) para cuando entre con su desplazamiento.';
+    goldenRuleEn = 'Hold your hard CC until they commit with their dash.';
+    avoidEs = 'No lances tu habilidad clave al aire antes de que gaste su movilidad.';
+    avoidEn = 'Do not waste your key skillshot before they use their mobility.';
+  } else if (traits.includes('tanky')) {
+    goldenRuleEs = 'Controla la oleada y arma penetración porcentual o daño sostenido.';
+    goldenRuleEn = 'Control wave state and build % penetration or sustained damage.';
+    avoidEs = 'No gastes todo tu maná en trades cortos que regenera fácil.';
+    avoidEn = 'Do not waste mana on short trades they easily sustain through.';
+  }
+
+  return {
+    score,
+    level,
+    labelEs,
+    labelEn,
+    powerSpikeEs,
+    powerSpikeEn,
+    goldenRuleEs,
+    goldenRuleEn,
+    avoidEs,
+    avoidEn,
+  };
+}

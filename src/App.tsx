@@ -1,0 +1,486 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Menu, Moon, RefreshCw, Shield, Sparkles, Sun, Swords, Wrench, X } from 'lucide-react';
+import { CounterListPanel } from './components/CounterListPanel';
+import { InGameBuildPanel } from './components/InGameBuildPanel';
+import { getUiText, type Lang } from './i18n/translations';
+import { checkForNewPatch, loadPatchDataset } from './services/ddragon';
+import type { ChampionData, PatchDataset } from './types/lol';
+
+type ActiveTab = 'counters' | 'build';
+type ThemeMode = 'light' | 'dark';
+
+const THEME_STORAGE_KEY = 'lol_counter_theme';
+const LANG_STORAGE_KEY = 'lol_counter_lang';
+const AUTO_CHECK_INTERVAL_MS = 1000 * 60 * 15; // 15 minutes
+
+function getInitialTheme(): ThemeMode {
+  try {
+    const saved = localStorage.getItem(THEME_STORAGE_KEY);
+    if (saved === 'light' || saved === 'dark') return saved;
+  } catch {
+    // Ignore storage errors
+  }
+  if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches) {
+    return 'dark';
+  }
+  return 'light';
+}
+
+function getInitialLang(): Lang {
+  try {
+    const saved = localStorage.getItem(LANG_STORAGE_KEY);
+    if (saved === 'es' || saved === 'en') return saved;
+  } catch {
+    // Ignore storage errors
+  }
+  return 'es';
+}
+
+export function App() {
+  const [theme, setTheme] = useState<ThemeMode>(getInitialTheme);
+  const [lang, setLang] = useState<Lang>(getInitialLang);
+  const [dataset, setDataset] = useState<PatchDataset | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [syncing, setSyncing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [autoUpdateBanner, setAutoUpdateBanner] = useState<string | null>(null);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const [activeTab, setActiveTab] = useState<ActiveTab>('counters');
+  const [enemyChampion, setEnemyChampion] = useState<ChampionData | null>(null);
+  const [enemyTeam, setEnemyTeam] = useState<ChampionData[]>([]);
+  const [myChampion, setMyChampion] = useState<ChampionData | null>(null);
+
+  const t = getUiText(lang);
+
+  const syncPatch = useCallback(async (force = false) => {
+    try {
+      if (force) setSyncing(true);
+      setError(null);
+      const data = await loadPatchDataset(force);
+      setDataset(data);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'No se pudo conectar con Riot Data Dragon.',
+      );
+    } finally {
+      setLoading(false);
+      setSyncing(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, theme);
+    } catch {
+      // Ignore storage errors
+    }
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+      metaTheme.setAttribute('content', theme === 'dark' ? '#0c0d16' : '#f2f3f9');
+    }
+  }, [theme]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(LANG_STORAGE_KEY, lang);
+    } catch {
+      // Ignore storage errors
+    }
+  }, [lang]);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMobileMenuOpen(false);
+    };
+    window.addEventListener('keydown', handleEscape);
+    return () => window.removeEventListener('keydown', handleEscape);
+  }, [mobileMenuOpen]);
+
+  useEffect(() => {
+    let active = true;
+    loadPatchDataset(false)
+      .then((data) => {
+        if (active) {
+          setDataset(data);
+          setLoading(false);
+        }
+      })
+      .catch((err) => {
+        if (active) {
+          setError(
+            err instanceof Error
+              ? err.message
+              : 'No se pudo conectar con Riot Data Dragon.',
+          );
+          setLoading(false);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Automatic background patch detection & adaptation
+  useEffect(() => {
+    if (!dataset) return;
+    let active = true;
+
+    const verifyLatest = async () => {
+      const updated = await checkForNewPatch(dataset.version);
+      if (active && updated && updated.version !== dataset.version) {
+        setDataset(updated);
+        setMyChampion((prev) => (prev ? updated.championsById[prev.id] ?? prev : null));
+        setEnemyChampion((prev) => (prev ? updated.championsById[prev.id] ?? prev : null));
+        setAutoUpdateBanner(updated.version);
+      }
+    };
+
+    void verifyLatest();
+    const interval = setInterval(() => void verifyLatest(), AUTO_CHECK_INTERVAL_MS);
+    const onFocus = () => void verifyLatest();
+    window.addEventListener('focus', onFocus);
+
+    return () => {
+      active = false;
+      clearInterval(interval);
+      window.removeEventListener('focus', onFocus);
+    };
+  }, [dataset]);
+
+  const handleOpenBuildWithCounter = (myChamp: ChampionData, enemyChamp: ChampionData) => {
+    setMyChampion(myChamp);
+    if (enemyChamp.id === myChamp.id) {
+      setEnemyChampion(null);
+      setEnemyTeam([]);
+    } else {
+      setEnemyChampion(enemyChamp);
+      setEnemyTeam((prev) => {
+        const filtered = prev.filter((c) => c.id !== myChamp.id && c.id !== enemyChamp.id);
+        return [enemyChamp, ...filtered].slice(0, 5);
+      });
+    }
+    setActiveTab('build');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  return (
+    <div className="app-shell">
+      {/* Clean Top Bar */}
+      <header className="app-header">
+        <button
+          type="button"
+          className="brand-btn"
+          onClick={() => {
+            setEnemyChampion(null);
+            setActiveTab('counters');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+          aria-label="Ir al menú principal"
+        >
+          <div className="brand-mark">
+            <Swords size={21} />
+          </div>
+          <div>
+            <h1
+              style={{
+                margin: 0,
+                fontSize: '1.15rem',
+                fontWeight: 800,
+                letterSpacing: '-0.02em',
+                color: 'var(--ink-primary)',
+                lineHeight: 1.15,
+              }}
+            >
+              LoL Counter
+            </h1>
+            <div style={{ fontSize: '0.73rem', color: 'var(--ink-secondary)', fontWeight: 500 }}>
+              {t.appSubtitle}
+            </div>
+          </div>
+        </button>
+
+        <div className="header-actions">
+          {dataset && (
+            <span className="patch-badge">
+              <span className="patch-dot" />
+              <span>{dataset.version}</span>
+              {dataset.isOfflineFallback ? ` (${t.cached})` : ''}
+            </span>
+          )}
+          <button
+            type="button"
+            className="icon-circle-btn"
+            onClick={() => setLang((prev) => (prev === 'es' ? 'en' : 'es'))}
+            aria-label="Cambiar idioma / Switch language"
+            title="ES / EN"
+            style={{ fontWeight: 800 }}
+          >
+            {lang.toUpperCase()}
+          </button>
+          <button
+            type="button"
+            className="icon-circle-btn"
+            onClick={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
+            aria-label={theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+            title={theme === 'dark' ? 'Modo claro' : 'Modo oscuro'}
+            style={{ width: 36, padding: 0 }}
+          >
+            {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+          </button>
+          <button
+            type="button"
+            className="icon-circle-btn"
+            onClick={() => void syncPatch(true)}
+            disabled={syncing || loading}
+            title="Actualizar datos desde Riot Data Dragon"
+          >
+            <RefreshCw
+              size={14}
+              style={{
+                animation: syncing ? 'spin 1s linear infinite' : undefined,
+              }}
+            />
+            <span className="sync-label">{syncing ? t.syncing : t.sync}</span>
+          </button>
+          <button
+            type="button"
+            className="icon-circle-btn mobile-menu-trigger"
+            onClick={() => setMobileMenuOpen((open) => !open)}
+            aria-expanded={mobileMenuOpen}
+            aria-controls="mobile-menu"
+            aria-label={mobileMenuOpen ? 'Cerrar menú' : 'Abrir menú'}
+            title={mobileMenuOpen ? 'Cerrar menú' : 'Menú'}
+            style={{ width: 36, padding: 0 }}
+          >
+            {mobileMenuOpen ? <X size={18} /> : <Menu size={18} />}
+          </button>
+        </div>
+      </header>
+
+      {/* Auto-Update Notification */}
+      {autoUpdateBanner && (
+        <div
+          className="surface-card"
+          style={{
+            marginBottom: 14,
+            padding: '10px 16px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 10,
+            background: 'var(--accent-violet-soft)',
+            borderColor: 'var(--border-strong)',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.84rem', fontWeight: 700, color: 'var(--accent-violet)' }}>
+            <Sparkles size={16} />
+            <span>
+              {t.autoUpdatedToast} {autoUpdateBanner}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setAutoUpdateBanner(null)}
+            style={{
+              background: 'transparent',
+              border: 'none',
+              color: 'var(--accent-violet)',
+              fontWeight: 700,
+              cursor: 'pointer',
+            }}
+          >
+            OK
+          </button>
+        </div>
+      )}
+
+      {/* Desktop Pill Dock Navigation */}
+      {dataset && (
+        <nav className="desktop-tabs" aria-label="Modo de consulta">
+          <button
+            type="button"
+            className={`dock-tab-btn ${activeTab === 'counters' ? 'active' : ''}`}
+            onClick={() => setActiveTab('counters')}
+          >
+            <Shield size={16} />
+            {t.tabCounters}
+          </button>
+          <button
+            type="button"
+            className={`dock-tab-btn ${activeTab === 'build' ? 'active' : ''}`}
+            onClick={() => setActiveTab('build')}
+          >
+            <Wrench size={16} />
+            {t.tabBuild}
+          </button>
+        </nav>
+      )}
+
+      {/* Main Content */}
+      {loading ? (
+        <div
+          className="surface-card"
+          style={{
+            padding: 44,
+            textAlign: 'center',
+            color: 'var(--ink-secondary)',
+            fontWeight: 600,
+          }}
+        >
+          {t.loadingPatch}
+        </div>
+      ) : error || !dataset ? (
+        <div
+          className="surface-card"
+          style={{
+            padding: 32,
+            textAlign: 'center',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            gap: 14,
+          }}
+        >
+          <div style={{ color: 'var(--danger)', fontWeight: 700 }}>
+            {error ?? 'Error'}
+          </div>
+          <button
+            type="button"
+            className="primary-cta"
+            onClick={() => void syncPatch(true)}
+          >
+            {t.retryConnection}
+          </button>
+        </div>
+      ) : activeTab === 'counters' ? (
+        <CounterListPanel
+          dataset={dataset}
+          lang={lang}
+          enemyChampion={enemyChampion}
+          onSelectEnemy={setEnemyChampion}
+          onOpenBuildWithCounter={handleOpenBuildWithCounter}
+        />
+      ) : (
+        <InGameBuildPanel
+          dataset={dataset}
+          lang={lang}
+          myChampion={myChampion}
+          enemyTeam={enemyTeam}
+          onSelectMyChampion={(champ) => {
+            setMyChampion(champ);
+            if (champ) {
+              setEnemyTeam((prev) => prev.filter((e) => e.id !== champ.id));
+              if (enemyChampion?.id === champ.id) {
+                setEnemyChampion(null);
+              }
+            }
+          }}
+          onChangeEnemyTeam={(team) => {
+            const clean = myChampion ? team.filter((e) => e.id !== myChampion.id) : team;
+            setEnemyTeam(clean.slice(0, 5));
+            setEnemyChampion(clean[0] ?? null);
+          }}
+        />
+      )}
+
+      {/* Mobile Navigation Drawer */}
+      {dataset && mobileMenuOpen && (
+        <>
+          <button
+            type="button"
+            className="mobile-menu-backdrop"
+            onClick={() => setMobileMenuOpen(false)}
+            aria-label="Cerrar menú"
+          />
+          <aside id="mobile-menu" className="mobile-menu-drawer" aria-label="Menú principal">
+            <div className="mobile-menu-heading">
+              <div>
+                <span>LoL Counter</span>
+                <small>{t.appSubtitle}</small>
+              </div>
+              <button
+                type="button"
+                className="icon-circle-btn"
+                onClick={() => setMobileMenuOpen(false)}
+                aria-label="Cerrar menú"
+                style={{ width: 36, padding: 0 }}
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <nav className="mobile-menu-nav" aria-label="Navegación principal">
+              <button
+                type="button"
+                className={activeTab === 'counters' ? 'active' : ''}
+                onClick={() => {
+                  setActiveTab('counters');
+                  setMobileMenuOpen(false);
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+              >
+                <Shield size={18} />
+                <span>
+                  <strong>{t.tabCountersShort}</strong>
+                  <small>{lang === 'es' ? 'Elegir counter por línea' : 'Pick a lane counter'}</small>
+                </span>
+              </button>
+              <button
+                type="button"
+                className={activeTab === 'build' ? 'active' : ''}
+                onClick={() => {
+                  setActiveTab('build');
+                  setMobileMenuOpen(false);
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+              >
+                <Wrench size={18} />
+                <span>
+                  <strong>{t.tabBuildShort}</strong>
+                  <small>{lang === 'es' ? 'Objetos y juego actual' : 'Build and live game'}</small>
+                </span>
+              </button>
+            </nav>
+
+            <div className="mobile-menu-settings">
+              <button
+                type="button"
+                onClick={() => setLang((prev) => (prev === 'es' ? 'en' : 'es'))}
+              >
+                <span>{lang === 'es' ? 'Idioma' : 'Language'}</span>
+                <strong>{lang.toUpperCase()}</strong>
+              </button>
+              <button
+                type="button"
+                onClick={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
+              >
+                {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
+                <span>{theme === 'dark'
+                  ? (lang === 'es' ? 'Modo claro' : 'Light mode')
+                  : (lang === 'es' ? 'Modo oscuro' : 'Dark mode')}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  void syncPatch(true);
+                  setMobileMenuOpen(false);
+                }}
+                disabled={syncing || loading}
+              >
+                <RefreshCw size={17} className={syncing ? 'spin-icon' : undefined} />
+                <span>{syncing ? t.syncing : t.sync}</span>
+              </button>
+            </div>
+          </aside>
+        </>
+      )}
+    </div>
+  );
+}
+
+export default App;
