@@ -103,6 +103,23 @@ describe('counterEngine', () => {
     expect(picks.every((pick) => pick.lanes.includes('TOP'))).toBe(true);
   });
 
+  it('provides lane-appropriate fallback counters for sparse profiles with All selected', () => {
+    const rakan = champion('Rakan', 'Rakan', ['Support'], 4, 6);
+    const data = dataset([
+      rakan,
+      champion('Morgana', 'Morgana', ['Mage', 'Support'], 2, 8),
+      champion('Nautilus', 'Nautilus', ['Tank', 'Support'], 4, 4),
+      champion('Blitzcrank', 'Blitzcrank', ['Tank', 'Support'], 4, 4),
+      champion('Thresh', 'Thresh', ['Tank', 'Support'], 4, 4),
+      champion('Lulu', 'Lulu', ['Support', 'Mage'], 2, 8),
+    ]);
+
+    const picks = getCountersForChampion(rakan, data, 'ALL');
+
+    expect(picks.length).toBeGreaterThan(0);
+    expect(picks.every((pick) => pick.lanes.includes('SUPPORT'))).toBe(true);
+  });
+
   it('does not crash and produces a build when item data is empty', () => {
     const irelia = champion('Irelia', 'Irelia', ['Fighter', 'Assassin'], 8, 2);
     const aatrox = champion('Aatrox', 'Aatrox', ['Fighter'], 8, 3);

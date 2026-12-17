@@ -317,8 +317,10 @@ export function getCountersForChampion(
     if (results.length >= 8) break;
   }
 
-  // Ensure at least 4 counters even under strict lane filter
-  if (results.length < 4 && laneFilter && laneFilter !== 'ALL') {
+  // Fill sparse matchups using the selected lane, or the enemy's usual lane
+  // when the user asks for all lanes. This keeps unsupported profiles useful.
+  const fallbackLane = laneFilter && laneFilter !== 'ALL' ? laneFilter : inferLanes(enemy)[0];
+  if (results.length < 4 && fallbackLane) {
     const fallbackByLane: Record<Lane, string[]> = {
       TOP: ['Malphite', 'Fiora', 'Vayne', 'Garen', 'Jax'],
       JUNGLE: ['Poppy', 'Warwick', 'Rammus', 'Graves', 'Vi'],
@@ -326,15 +328,15 @@ export function getCountersForChampion(
       ADC: ['Caitlyn', 'Draven', 'Ashe', 'Sivir', 'Jhin'],
       SUPPORT: ['Morgana', 'Nautilus', 'Blitzcrank', 'Thresh', 'Lulu'],
     };
-    for (const id of fallbackByLane[laneFilter]) {
+    for (const id of fallbackByLane[fallbackLane]) {
       const champ = dataset.championsById[id];
       if (!champ || seenIds.has(champ.id)) continue;
       seenIds.add(champ.id);
       results.push({
         champion: champ,
         tier: 'A',
-        lanes: [laneFilter],
-        reasonEs: `Opción sólida en ${laneFilter} para responder al perfil de ${enemy.nameEs} (${formatChampionTags(enemy.tags, 'es', ' / ')}).`,
+        lanes: [fallbackLane],
+        reasonEs: `Opción sólida en ${fallbackLane} para responder al perfil de ${enemy.nameEs} (${formatChampionTags(enemy.tags, 'es', ' / ')}).`,
         tipsEs: ['Controla la oleada y juega alrededor de tus tiempos de enfriamiento.'],
         source: 'meta-engine',
       });
