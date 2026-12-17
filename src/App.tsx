@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, CloudOff, HelpCircle, Menu, Moon, RefreshCw, Shield, SlidersHorizontal, Sparkles, Sun, Swords, Wrench, X } from 'lucide-react';
 import { CounterListPanel } from './components/CounterListPanel';
+import { DynamicSplashBackground } from './components/DynamicSplashBackground';
 import { InGameBuildPanel } from './components/InGameBuildPanel';
 import { formatRelativeTime, getUiText, type Lang } from './i18n/translations';
 import { usePatchDataset } from './hooks/usePatchDataset';
@@ -170,19 +171,7 @@ export function App() {
 
   return (
     <>
-      <div className="lol-backdrop" aria-hidden="true">
-        <div
-          key={activeSplashId}
-          className="lol-backdrop-splash"
-          style={{
-            backgroundImage: `url(https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${activeSplashId}_0.jpg)`,
-          }}
-        />
-        <div className="lol-backdrop-hexgrid" />
-        <div className="lol-backdrop-orb lol-orb-1" />
-        <div className="lol-backdrop-orb lol-orb-2" />
-        <div className="lol-backdrop-scrim" />
-      </div>
+      <DynamicSplashBackground championId={activeSplashId} />
 
       <div className="app-shell">
       {/* Clean Top Bar */}
