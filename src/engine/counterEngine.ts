@@ -1,4 +1,4 @@
-import { CHAMPION_PROFILES, type ChampTrait } from '../data/matchupKnowledge';
+import { CHAMPION_LANE_MAP, CHAMPION_PROFILES, type ChampTrait } from '../data/matchupKnowledge';
 import { formatChampionTags } from '../i18n/translations';
 import type {
   BuildItemRecommendation,
@@ -51,19 +51,30 @@ export function inferTraits(champ: ChampionData): ChampTrait[] {
 }
 
 export function inferLanes(champ: ChampionData): Lane[] {
-  const curated = CHAMPION_PROFILES[champ.id];
-  if (curated) return curated.lanes;
+  // Única fuente de verdad: CHAMPION_LANE_MAP, en orden de popularidad de línea
+  // (auditoría OP.GG). El primer elemento es la línea principal del campeón.
+  const mapped = CHAMPION_LANE_MAP[champ.id];
+  if (mapped && mapped.length > 0) return [...mapped];
 
-  const lanes: Lane[] = [];
-  const tags = champ.tags;
-  if (tags.includes('Marksman')) lanes.push('ADC');
-  if (tags.includes('Support')) lanes.push('SUPPORT');
-  if (tags.includes('Mage')) lanes.push('MID');
-  if (tags.includes('Assassin')) lanes.push('MID', 'JUNGLE');
-  if (tags.includes('Tank')) lanes.push('TOP', 'SUPPORT');
-  if (tags.includes('Fighter')) lanes.push('TOP', 'JUNGLE');
+  const primary = champ.tags[0];
+  const secondary = champ.tags[1];
 
-  return lanes.length > 0 ? Array.from(new Set(lanes)) : ['MID'];
+  if (primary === 'Marksman') return ['ADC'];
+  if (primary === 'Support') return ['SUPPORT'];
+  if (primary === 'Mage') {
+    return secondary === 'Support' ? ['MID', 'SUPPORT'] : ['MID'];
+  }
+  if (primary === 'Fighter') {
+    return ['TOP', 'JUNGLE'];
+  }
+  if (primary === 'Tank') {
+    return secondary === 'Support' ? ['SUPPORT', 'TOP'] : ['TOP', 'JUNGLE'];
+  }
+  if (primary === 'Assassin') {
+    return secondary === 'Fighter' ? ['JUNGLE', 'MID'] : ['MID', 'JUNGLE'];
+  }
+
+  return ['MID'];
 }
 
 interface ArchetypeRule {
@@ -315,13 +326,16 @@ function findItem(
 ): ItemData | null {
   for (const id of preferredIds) {
     const item = dataset.itemsById[id];
-    if (item && item.goldTotal > 0) return item;
+    // purchasable=false significa que Riot lo retiró de la tienda en este parche:
+    // nunca recomendamos un ítem que el jugador no pueda comprar.
+    if (item && item.goldTotal > 0 && item.purchasable) return item;
   }
   if (fallbackNameTerms.length > 0) {
     const lowerTerms = fallbackNameTerms.map((t) => t.toLowerCase());
     const matches = dataset.items.filter(
       (it) =>
         it.goldTotal >= minGold &&
+        it.purchasable &&
         lowerTerms.some(
           (term) =>
             it.nameEn.toLowerCase().includes(term) ||
@@ -582,14 +596,14 @@ export function getTeamCounterBuild(
   const coreItems: BuildItemRecommendation[] = [];
   const corePoolByClass: Record<BuildClass, Array<{ ids: string[]; terms: string[]; reason: string }>> = {
     AD_BRUISER: [
-      { ids: ['3078', '6630', '6610'], terms: ['Trinity Force', 'Sundered Sky'], reason: 'Núcleo de daño, vida y aceleración para duelos.' },
-      { ids: ['3053', '6333'], terms: ["Sterak's Gage", 'Calibrador de Sterak'], reason: 'Escudo y tenacidad para aguantar peleas en equipo.' },
+      { ids: ['3078', '6610'], terms: ['Trinity Force', 'Sundered Sky'], reason: 'Núcleo de daño, vida y aceleración para duelos.' },
+      { ids: ['3053', '6333'], terms: ["Sterak's Gage", 'Guantelete de Sterak'], reason: 'Escudo y tenacidad para aguantar peleas en equipo.' },
       { ids: ['3153', '3074'], terms: ['Blade of the Ruined King', 'Ravenous Hydra'], reason: 'Presión constante de daño sostenido y limpieza.' },
     ],
     AD_ASSASSIN: [
       { ids: ['3142', '6692'], terms: ["Youmuu's Ghostblade", 'Eclipse'], reason: 'Letalidad y velocidad para rotar y castigar.' },
       { ids: ['6694', '3814'], terms: ["Serylda's Grudge", 'Edge of Night'], reason: 'Penetración y utilidad para asegurar asesinatos.' },
-      { ids: ['6697', '3179'], terms: ['Hubris', 'Opportuniy'], reason: 'Snowball de daño físico explosivo.' },
+      { ids: ['6697', '3179'], terms: ['Hubris', 'Umbral Glaive'], reason: 'Snowball de daño físico explosivo.' },
     ],
     CRIT_MARKSMAN: [
       { ids: ['3031', '6672', '3095'], terms: ['Stormrazor', 'Infinity Edge', 'Kraken Slayer'], reason: 'Tu pico principal de daño y movilidad en ataques básicos.' },
@@ -597,7 +611,7 @@ export function getTeamCounterBuild(
       { ids: ['3072', '3032'], terms: ['Bloodthirster', 'Yun Tal'], reason: 'Sustento y daño continuo en peleas largas.' },
     ],
     AP_MAGE: [
-      { ids: ['6655', '3089'], terms: ['Actualizer', "Luden's Companion", 'Rabadon'], reason: 'Maná, aceleración y poder de habilidad para dominar la línea.' },
+      { ids: ['6655', '3089'], terms: ["Luden's Echo", 'Rabadon'], reason: 'Maná, aceleración y poder de habilidad para dominar la línea.' },
       { ids: ['4645', '3116'], terms: ['Shadowflame', 'Rylai'], reason: 'Penetración mágica plana para borrar objetivos frágiles.' },
       { ids: ['3089', '3135'], terms: ["Rabadon's Deathcap", 'Void Staff'], reason: 'Escalado masivo de daño mágico hacia el final de la partida.' },
     ],
@@ -614,7 +628,7 @@ export function getTeamCounterBuild(
     ENCHANTER: [
       { ids: ['3504', '6617'], terms: ['Bandlepipes', 'Ardent Censer', 'Moonstone Renewer'], reason: 'Potencia a tu equipo con utilidad, curaciones o aura de ataque.' },
       { ids: ['3222', '3107'], terms: ['Redemption', 'Mikael'], reason: 'Utilidad grupal para salvar al equipo de iniciaciones.' },
-      { ids: ['2065', '3011'], terms: ["Shurelya's Battlesong"], reason: 'Velocidad de movimiento para reposicionar al equipo.' },
+      { ids: ['2065'], terms: ["Shurelya's Battlesong", 'Shurelya'], reason: 'Velocidad de movimiento para reposicionar al equipo.' },
     ],
   };
 
@@ -725,7 +739,7 @@ export function getTeamCounterBuild(
     earlyReasonEn = `Cheap magic resist so ${primaryEnemy.nameEn} cannot one-shot you at level 6.`;
   } else if (!primaryEnemyIsAP && (myClass === 'AP_MAGE' || myClass === 'AP_ASSASSIN')) {
     earlyIsCounter = true;
-    earlyComponent = findItem(dataset, ['3191', '1029'], ["Seeker's Armguard", 'Cloth Armor'], 300);
+    earlyComponent = findItem(dataset, ['1029'], ['Cloth Armor', 'Armadura de Tela'], 300);
     earlyReasonEs = `Armadura temprana para aguantar el daño físico de ${primaryEnemy.nameEs} sin retrasar tu primer ítem.`;
     earlyReasonEn = `Early armor to survive ${primaryEnemy.nameEn}'s physical damage without delaying your spike.`;
   } else if (myClass === 'AP_MAGE') {

@@ -12,6 +12,196 @@ export type ChampTrait =
   | 'shielding'
   | 'crit';
 
+export const CHAMPION_LANE_MAP: Record<string, Lane[]> = {
+  // TOP
+  // Nuevo campeón (16.24.1): OP.GG TOP 73% / JUNGLE 27%
+  Zaahen: ['TOP', 'JUNGLE'],
+  Aatrox: ['TOP'],
+  Ambessa: ['TOP'],
+  Camille: ['TOP'],
+  Chogath: ['TOP'],
+  Darius: ['TOP'],
+  DrMundo: ['TOP'],
+  Fiora: ['TOP'],
+  Gangplank: ['TOP'],
+  Garen: ['TOP'],
+  Gnar: ['TOP'],
+  Gragas: ['TOP', 'JUNGLE'],
+  Gwen: ['TOP', 'JUNGLE'],
+  Heimerdinger: ['TOP', 'MID', 'SUPPORT'],
+  Illaoi: ['TOP'],
+  Irelia: ['TOP', 'MID'],
+  Jax: ['TOP', 'JUNGLE'],
+  Jayce: ['TOP', 'MID'],
+  KSante: ['TOP'],
+  Kayle: ['TOP'],
+  Kennen: ['TOP'],
+  Kled: ['TOP'],
+  Malphite: ['TOP', 'SUPPORT'],
+  Mordekaiser: ['TOP'],
+  Nasus: ['TOP'],
+  Olaf: ['TOP', 'JUNGLE'],
+  Ornn: ['TOP'],
+  Pantheon: ['TOP', 'SUPPORT', 'MID'],
+  // La primera línea es la más jugada (auditoría OP.GG 16.24.1): se usa como
+  // línea por defecto para las consultas externas (ver inferLanes).
+  Poppy: ['SUPPORT', 'TOP', 'JUNGLE'],
+  Quinn: ['TOP'],
+  Renekton: ['TOP'],
+  Riven: ['TOP'],
+  Rumble: ['TOP', 'MID'],
+  Sett: ['TOP'],
+  Shen: ['TOP', 'SUPPORT'],
+  Singed: ['TOP'],
+  Sion: ['TOP'],
+  TahmKench: ['SUPPORT', 'TOP'],
+  Teemo: ['TOP'],
+  Trundle: ['TOP', 'JUNGLE'],
+  Tryndamere: ['TOP'],
+  Urgot: ['TOP'],
+  Volibear: ['TOP', 'JUNGLE'],
+  Warwick: ['JUNGLE', 'TOP'],
+  MonkeyKing: ['TOP', 'JUNGLE'],
+  Yorick: ['TOP'],
+
+  // JUNGLE
+  Amumu: ['JUNGLE', 'SUPPORT'],
+  Belveth: ['JUNGLE'],
+  Briar: ['JUNGLE'],
+  Diana: ['JUNGLE', 'MID'],
+  Ekko: ['MID', 'JUNGLE'],
+  Elise: ['JUNGLE'],
+  Evelynn: ['JUNGLE'],
+  Fiddlesticks: ['JUNGLE'],
+  Graves: ['JUNGLE'],
+  Hecarim: ['JUNGLE'],
+  Ivern: ['JUNGLE'],
+  JarvanIV: ['JUNGLE'],
+  Karthus: ['JUNGLE'],
+  Kayn: ['JUNGLE'],
+  Khazix: ['JUNGLE'],
+  Kindred: ['JUNGLE'],
+  LeeSin: ['JUNGLE'],
+  Lillia: ['JUNGLE'],
+  MasterYi: ['JUNGLE'],
+  Nidalee: ['JUNGLE'],
+  Nocturne: ['JUNGLE'],
+  Nunu: ['JUNGLE'],
+  Rammus: ['JUNGLE'],
+  RekSai: ['JUNGLE'],
+  Rengar: ['JUNGLE', 'TOP'],
+  Sejuani: ['JUNGLE'],
+  Shaco: ['JUNGLE', 'SUPPORT'],
+  Shyvana: ['JUNGLE'],
+  Skarner: ['JUNGLE', 'TOP'],
+  Taliyah: ['JUNGLE', 'MID'],
+  Udyr: ['JUNGLE', 'TOP'],
+  Vi: ['JUNGLE'],
+  Viego: ['JUNGLE'],
+  XinZhao: ['JUNGLE'],
+  Zac: ['JUNGLE', 'TOP'],
+
+  // MID
+  Ahri: ['MID'],
+  Akali: ['MID', 'TOP'],
+  Akshan: ['MID', 'TOP'],
+  Anivia: ['MID'],
+  Annie: ['MID'],
+  AurelionSol: ['MID'],
+  Aurora: ['MID', 'TOP'],
+  Azir: ['MID'],
+  Cassiopeia: ['MID', 'TOP'],
+  Corki: ['MID', 'ADC'],
+  Fizz: ['MID'],
+  Galio: ['MID', 'SUPPORT'],
+  Hwei: ['MID', 'SUPPORT'],
+  Kassadin: ['MID'],
+  // Nuevo campeón (16.24.1): OP.GG MID 87% / JUNGLE 13%
+  Locke: ['MID', 'JUNGLE'],
+  Katarina: ['MID'],
+  Leblanc: ['MID'],
+  Lissandra: ['MID'],
+  Lux: ['SUPPORT', 'MID'],
+  Malzahar: ['MID'],
+  Mel: ['MID', 'SUPPORT'],
+  Naafiri: ['MID'],
+  Neeko: ['MID', 'SUPPORT'],
+  Orianna: ['MID'],
+  Qiyana: ['MID'],
+  Ryze: ['MID'],
+  Smolder: ['ADC', 'MID'],
+  Sylas: ['MID', 'JUNGLE'],
+  Syndra: ['MID'],
+  Talon: ['JUNGLE', 'MID'],
+  TwistedFate: ['MID'],
+  Veigar: ['MID'],
+  Velkoz: ['MID', 'SUPPORT'],
+  Vex: ['MID'],
+  Viktor: ['MID'],
+  Vladimir: ['MID', 'TOP'],
+  Xerath: ['MID', 'SUPPORT'],
+  Yasuo: ['MID', 'TOP'],
+  Yone: ['MID', 'TOP'],
+  Zed: ['MID', 'JUNGLE'],
+  Ziggs: ['ADC', 'MID'],
+  Zoe: ['MID'],
+
+  // ADC
+  // Nuevo campeón (16.24.1): OP.GG ADC 100%
+  Yunara: ['ADC'],
+  Aphelios: ['ADC'],
+  Ashe: ['ADC', 'SUPPORT'],
+  Caitlyn: ['ADC'],
+  Draven: ['ADC'],
+  Ezreal: ['ADC'],
+  Jhin: ['ADC'],
+  Jinx: ['ADC'],
+  Kaisa: ['ADC'],
+  Kalista: ['ADC'],
+  KogMaw: ['ADC'],
+  Lucian: ['ADC'],
+  MissFortune: ['ADC'],
+  Nilah: ['ADC'],
+  Samira: ['ADC'],
+  Senna: ['SUPPORT', 'ADC'],
+  Sivir: ['ADC'],
+  Tristana: ['ADC', 'MID'],
+  Twitch: ['ADC'],
+  Varus: ['ADC'],
+  Vayne: ['ADC', 'TOP'],
+  Xayah: ['ADC'],
+  Zeri: ['ADC'],
+
+  // SUPPORT
+  Alistar: ['SUPPORT'],
+  Bard: ['SUPPORT'],
+  Blitzcrank: ['SUPPORT'],
+  Brand: ['SUPPORT', 'MID'],
+  Braum: ['SUPPORT'],
+  Janna: ['SUPPORT'],
+  Karma: ['SUPPORT', 'MID'],
+  Leona: ['SUPPORT'],
+  Lulu: ['SUPPORT'],
+  Maokai: ['SUPPORT', 'JUNGLE'],
+  Milio: ['SUPPORT'],
+  Morgana: ['SUPPORT', 'MID'],
+  Nami: ['SUPPORT'],
+  Nautilus: ['SUPPORT'],
+  Pyke: ['SUPPORT'],
+  Rakan: ['SUPPORT'],
+  Rell: ['SUPPORT'],
+  Renata: ['SUPPORT'],
+  Seraphine: ['SUPPORT', 'ADC'],
+  Sona: ['SUPPORT'],
+  Soraka: ['SUPPORT'],
+  Swain: ['SUPPORT', 'MID'],
+  Taric: ['SUPPORT'],
+  Thresh: ['SUPPORT'],
+  Yuumi: ['SUPPORT'],
+  Zilean: ['SUPPORT'],
+  Zyra: ['SUPPORT', 'JUNGLE'],
+};
+
 export interface CuratedCounterEntry {
   id: string;
   tier: 'S+' | 'S' | 'A';
@@ -21,14 +211,12 @@ export interface CuratedCounterEntry {
 }
 
 export interface ChampionMetaProfile {
-  lanes: Lane[];
   traits: ChampTrait[];
   counters: CuratedCounterEntry[];
 }
 
 export const CHAMPION_PROFILES: Record<string, ChampionMetaProfile> = {
   Aatrox: {
-    lanes: ['TOP'],
     traits: ['heavyHeal', 'burstAD', 'tanky'],
     counters: [
       {
@@ -65,7 +253,6 @@ export const CHAMPION_PROFILES: Record<string, ChampionMetaProfile> = {
     ],
   },
   Darius: {
-    lanes: ['TOP'],
     traits: ['heavyHeal', 'tanky', 'burstAD'],
     counters: [
       {
@@ -99,7 +286,6 @@ export const CHAMPION_PROFILES: Record<string, ChampionMetaProfile> = {
     ],
   },
   Garen: {
-    lanes: ['TOP'],
     traits: ['tanky', 'burstAD', 'ccHeavy'],
     counters: [
       {
@@ -133,7 +319,6 @@ export const CHAMPION_PROFILES: Record<string, ChampionMetaProfile> = {
     ],
   },
   Yasuo: {
-    lanes: ['MID', 'TOP', 'ADC'],
     traits: ['mobileDash', 'crit', 'autoAttacker', 'shielding'],
     counters: [
       {
@@ -167,7 +352,6 @@ export const CHAMPION_PROFILES: Record<string, ChampionMetaProfile> = {
     ],
   },
   Yone: {
-    lanes: ['MID', 'TOP'],
     traits: ['mobileDash', 'crit', 'autoAttacker', 'burstAD'],
     counters: [
       {
@@ -201,7 +385,6 @@ export const CHAMPION_PROFILES: Record<string, ChampionMetaProfile> = {
     ],
   },
   Zed: {
-    lanes: ['MID'],
     traits: ['mobileDash', 'burstAD'],
     counters: [
       {
@@ -235,7 +418,6 @@ export const CHAMPION_PROFILES: Record<string, ChampionMetaProfile> = {
     ],
   },
   Katarina: {
-    lanes: ['MID'],
     traits: ['mobileDash', 'burstAP'],
     counters: [
       {
@@ -269,7 +451,6 @@ export const CHAMPION_PROFILES: Record<string, ChampionMetaProfile> = {
     ],
   },
   Lux: {
-    lanes: ['MID', 'SUPPORT'],
     traits: ['poke', 'burstAP', 'ccHeavy', 'shielding'],
     counters: [
       {
@@ -303,7 +484,6 @@ export const CHAMPION_PROFILES: Record<string, ChampionMetaProfile> = {
     ],
   },
   Ahri: {
-    lanes: ['MID'],
     traits: ['mobileDash', 'burstAP', 'poke', 'ccHeavy'],
     counters: [
       {
@@ -340,7 +520,6 @@ export const CHAMPION_PROFILES: Record<string, ChampionMetaProfile> = {
     ],
   },
   Jinx: {
-    lanes: ['ADC'],
     traits: ['crit', 'autoAttacker', 'poke'],
     counters: [
       {
@@ -374,7 +553,6 @@ export const CHAMPION_PROFILES: Record<string, ChampionMetaProfile> = {
     ],
   },
   Caitlyn: {
-    lanes: ['ADC'],
     traits: ['poke', 'crit', 'autoAttacker'],
     counters: [
       {
@@ -408,7 +586,6 @@ export const CHAMPION_PROFILES: Record<string, ChampionMetaProfile> = {
     ],
   },
   Vayne: {
-    lanes: ['ADC', 'TOP'],
     traits: ['autoAttacker', 'crit', 'mobileDash'],
     counters: [
       {
@@ -442,7 +619,6 @@ export const CHAMPION_PROFILES: Record<string, ChampionMetaProfile> = {
     ],
   },
   LeeSin: {
-    lanes: ['JUNGLE'],
     traits: ['mobileDash', 'burstAD'],
     counters: [
       {
@@ -476,7 +652,6 @@ export const CHAMPION_PROFILES: Record<string, ChampionMetaProfile> = {
     ],
   },
   Kayn: {
-    lanes: ['JUNGLE'],
     traits: ['mobileDash', 'heavyHeal', 'burstAD'],
     counters: [
       {
@@ -510,7 +685,6 @@ export const CHAMPION_PROFILES: Record<string, ChampionMetaProfile> = {
     ],
   },
   Thresh: {
-    lanes: ['SUPPORT'],
     traits: ['ccHeavy', 'tanky'],
     counters: [
       {
@@ -544,7 +718,6 @@ export const CHAMPION_PROFILES: Record<string, ChampionMetaProfile> = {
     ],
   },
   Soraka: {
-    lanes: ['SUPPORT'],
     traits: ['heavyHeal', 'shielding', 'poke'],
     counters: [
       {
@@ -578,7 +751,6 @@ export const CHAMPION_PROFILES: Record<string, ChampionMetaProfile> = {
     ],
   },
   Mordekaiser: {
-    lanes: ['TOP'],
     traits: ['tanky', 'burstAP', 'heavyHeal', 'shielding'],
     counters: [
       {
@@ -612,7 +784,6 @@ export const CHAMPION_PROFILES: Record<string, ChampionMetaProfile> = {
     ],
   },
   Illaoi: {
-    lanes: ['TOP'],
     traits: ['heavyHeal', 'tanky', 'burstAD'],
     counters: [
       {
@@ -646,7 +817,6 @@ export const CHAMPION_PROFILES: Record<string, ChampionMetaProfile> = {
     ],
   },
   Sylas: {
-    lanes: ['MID', 'JUNGLE', 'TOP'],
     traits: ['heavyHeal', 'mobileDash', 'burstAP'],
     counters: [
       {
@@ -673,7 +843,6 @@ export const CHAMPION_PROFILES: Record<string, ChampionMetaProfile> = {
     ],
   },
   Akali: {
-    lanes: ['MID', 'TOP'],
     traits: ['mobileDash', 'burstAP'],
     counters: [
       {
@@ -700,7 +869,6 @@ export const CHAMPION_PROFILES: Record<string, ChampionMetaProfile> = {
     ],
   },
   Kaisa: {
-    lanes: ['ADC'],
     traits: ['mobileDash', 'autoAttacker', 'burstAP'],
     counters: [
       {
@@ -727,7 +895,6 @@ export const CHAMPION_PROFILES: Record<string, ChampionMetaProfile> = {
     ],
   },
   Ezreal: {
-    lanes: ['ADC'],
     traits: ['poke', 'mobileDash'],
     counters: [
       {
@@ -754,7 +921,6 @@ export const CHAMPION_PROFILES: Record<string, ChampionMetaProfile> = {
     ],
   },
   Sett: {
-    lanes: ['TOP'],
     traits: ['tanky', 'burstAD', 'shielding'],
     counters: [
       {
@@ -781,7 +947,6 @@ export const CHAMPION_PROFILES: Record<string, ChampionMetaProfile> = {
     ],
   },
   Viego: {
-    lanes: ['JUNGLE'],
     traits: ['mobileDash', 'heavyHeal', 'burstAD', 'autoAttacker'],
     counters: [
       {
