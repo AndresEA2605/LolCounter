@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * Auditoría de veracidad de datos: valida que todo lo hardcodeado en el código
- * exista de verdad en el parche vigente de Riot Data Dragon.
+ * Auditoría de integridad: valida que el contenido hardcodeado exista en la
+ * última versión publicada por Riot Data Dragon.
  *
  *   npm run audit:data
  *
@@ -25,7 +25,16 @@ const errors = [];
 const warnings = [];
 
 // --- Fuentes de datos vivas -------------------------------------------------
-const versions = await (await fetch('https://ddragon.leagueoflegends.com/api/versions.json')).json();
+const [versionsResponse, naRealmResponse, euwRealmResponse] = await Promise.all([
+  fetch('https://ddragon.leagueoflegends.com/api/versions.json'),
+  fetch('https://ddragon.leagueoflegends.com/realms/na.json'),
+  fetch('https://ddragon.leagueoflegends.com/realms/euw.json'),
+]);
+const [versions, naRealm, euwRealm] = await Promise.all([
+  versionsResponse.json(),
+  naRealmResponse.json(),
+  euwRealmResponse.json(),
+]);
 const patch = versions[0];
 const champJson = await (
   await fetch(`https://ddragon.leagueoflegends.com/cdn/${patch}/data/en_US/champion.json`)
@@ -42,7 +51,9 @@ const itemsEs = itemJsonEs.data;
 const norm = (s) => s.toLowerCase().replace(/[’‘`´]/g, "'");
 
 const championIds = new Set(Object.keys(champJson.data));
-console.log(`Parche analizado: ${patch} (${championIds.size} campeones, ${Object.keys(items).length} ítems)\n`);
+console.log(`Versión Data Dragon analizada: ${patch} (${championIds.size} campeones, ${Object.keys(items).length} ítems)`);
+console.log(`Versiones realm: NA ${naRealm.v}; EUW ${euwRealm.v}`);
+console.log('Esta auditoría valida integridad de datos, no el parche del cliente ni el meta estadístico.\n');
 
 // --- 1. Cobertura del mapa de líneas ---------------------------------------
 const knowledge = await read('src/data/matchupKnowledge.ts');
@@ -162,4 +173,4 @@ if (errors.length > 0) {
   for (const e of errors) console.log(`  ✗ ${e}`);
   process.exit(1);
 }
-console.log('\n✓ Auditoría superada: todo el contenido hardcodeado existe en el parche vigente.');
+console.log('\n✓ Auditoría de integridad de Data Dragon superada.');

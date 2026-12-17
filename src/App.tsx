@@ -212,10 +212,10 @@ export function App() {
           {dataset && (
             <span
               className={`patch-badge ${dataset.isOfflineFallback ? 'is-offline' : ''}`}
-              title={`${t.dataUpdated} ${formatRelativeTime(dataset.fetchedAt, lang)}`}
+              title={`${t.patchDataTitle} ${t.dataUpdated} ${formatRelativeTime(dataset.fetchedAt, lang)}`}
             >
               <span className="patch-dot" />
-              <span>{dataset.version}</span>
+              <span>{t.patchDataLabel} {dataset.version}</span>
               <span
                 className={`patch-badge-age ${dataset.isOfflineFallback ? 'patch-badge-offline' : ''}`}
               >

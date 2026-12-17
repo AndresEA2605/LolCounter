@@ -1,4 +1,5 @@
 const REPLACEMENTS: Array<[RegExp, string]> = [
+  [/Alternativa general de ([^ ]+) contra un rival de perfil (.+)\. No es un counter estadístico confirmado\./i, 'General $1 alternative against an enemy with a $2 profile. This is not a statistically confirmed counter.'],
   [/Con ([^,]+) frente a ([^,]+),/gi, 'With $1 against $2,'],
   [/prioriza/gi, 'prioritize'],
   [/mitigar/gi, 'mitigate'],

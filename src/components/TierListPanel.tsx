@@ -1,9 +1,10 @@
-import { useMemo, useState } from 'react';
-import { Award, ChevronDown, ChevronUp, Info, Shield, Wrench } from 'lucide-react';
-import { getPatchTierList } from '../engine/counterEngine';
-import { formatChampionTag, UI_TEXT, type Lang } from '../i18n/translations';
+import { useEffect, useMemo, useState } from 'react';
+import { Award, ChevronDown, ChevronUp, ExternalLink, Info, Shield, Wrench } from 'lucide-react';
+import { getPatchTierList, inferLanes } from '../engine/counterEngine';
+import { formatChampionTag, formatRelativeTime, UI_TEXT, type Lang } from '../i18n/translations';
 import type { ChampionData, Lane, PatchDataset, TierListEntry } from '../types/lol';
 import { ChampionSpotlight } from './ChampionSpotlight';
+import { championToOpggSlug, fetchOpggTierList, type OpggTierData } from '../services/opgg';
 
 interface TierListPanelProps {
   dataset: PatchDataset;
@@ -22,26 +23,26 @@ const TIER_META: Record<
   'S+': {
     accent: 'var(--accent-amber-ink)',
     soft: 'var(--accent-amber-soft)',
-    descEs: 'Dominan el meta actual',
-    descEn: 'Dominant in the current meta',
+    descEs: 'Mayor puntuación local',
+    descEn: 'Highest local score',
   },
   S: {
     accent: 'var(--accent-violet)',
     soft: 'var(--accent-violet-soft)',
-    descEs: 'Picks muy fuertes y consistentes',
-    descEn: 'Very strong & consistent picks',
+    descEs: 'Puntuación local alta',
+    descEn: 'High local score',
   },
   A: {
     accent: 'var(--accent-mint-ink)',
     soft: 'var(--accent-mint-soft)',
-    descEs: 'Sólidos en buenos matchups',
-    descEn: 'Solid in favorable matchups',
+    descEs: 'Puntuación local media',
+    descEn: 'Mid-range local score',
   },
   B: {
     accent: 'var(--ink-secondary)',
     soft: 'var(--bg-soft)',
-    descEs: 'Situacionales o de nicho',
-    descEn: 'Situational or niche picks',
+    descEs: 'Puntuación local menor',
+    descEn: 'Lower local score',
   },
 };
 
@@ -54,6 +55,8 @@ export function TierListPanel({
   const [laneFilter, setLaneFilter] = useState<Lane | 'ALL'>('ALL');
   const [tierFilter, setTierFilter] = useState<TierListEntry['tier'] | 'ALL'>('ALL');
   const [spotlightChamp, setSpotlightChamp] = useState<ChampionData | null>(null);
+  const [opggData, setOpggData] = useState<OpggTierData | null>(null);
+  const [opggFailedLane, setOpggFailedLane] = useState<Lane | 'ALL' | null>(null);
   const [openTiers, setOpenTiers] = useState<Record<TierListEntry['tier'], boolean>>({
     'S+': true,
     S: true,
@@ -62,6 +65,24 @@ export function TierListPanel({
   });
 
   const t = UI_TEXT[lang];
+
+  useEffect(() => {
+    let active = true;
+    const requestedLane = laneFilter;
+    fetchOpggTierList(requestedLane)
+      .then((data) => {
+        if (active) {
+          setOpggData(data);
+          setOpggFailedLane(null);
+        }
+      })
+      .catch(() => {
+        if (active) setOpggFailedLane(requestedLane);
+      });
+    return () => {
+      active = false;
+    };
+  }, [laneFilter]);
 
   const laneLabels: Record<Lane | 'ALL', string> = {
     ALL: t.laneAll,
@@ -72,17 +93,57 @@ export function TierListPanel({
     SUPPORT: t.laneSupport,
   };
 
-  const allEntries = useMemo(
+  const localEntries = useMemo(
     () => getPatchTierList(dataset, laneFilter),
     [dataset, laneFilter],
   );
+
+  const championsByOpggSlug = useMemo(
+    () => new Map(dataset.champions.map((champion) => [championToOpggSlug(champion.nameEn), champion])),
+    [dataset.champions],
+  );
+  const liveStatsByChampionId = useMemo(() => {
+    const byId = new Map<string, OpggTierData['entries'][number]>();
+    if (opggData?.lane === laneFilter) {
+      for (const entry of opggData.entries) {
+        const champion = championsByOpggSlug.get(entry.championSlug);
+        if (champion) byId.set(champion.id, entry);
+      }
+    }
+    return byId;
+  }, [opggData, laneFilter, championsByOpggSlug]);
+  const liveEntries = useMemo(() => {
+    if (!opggData || opggData.lane !== laneFilter) return null;
+    const ranked = opggData.entries
+      .map((entry) => ({ entry, champion: championsByOpggSlug.get(entry.championSlug) }))
+      .filter((entry): entry is { entry: OpggTierData['entries'][number]; champion: ChampionData } => Boolean(entry.champion));
+    if (ranked.length < 10) return null;
+    return ranked.map(({ champion }, index) => {
+      const percentile = index / ranked.length;
+      const tier: TierListEntry['tier'] =
+        percentile < 0.12 ? 'S+' : percentile < 0.34 ? 'S' : percentile < 0.68 ? 'A' : 'B';
+      return {
+        champion,
+        tier,
+        score: 0,
+        lanes: inferLanes(champion),
+        roleSummary: formatChampionTag(champion.tags[0] ?? 'Fighter', lang),
+      };
+    });
+  }, [opggData, laneFilter, championsByOpggSlug, lang]);
+  const showingLiveStats = Boolean(liveEntries?.length);
+  const liveResponseMatches = opggData?.lane === laneFilter;
+  const liveDataUnmapped = liveResponseMatches && !showingLiveStats;
+  const loadingLiveStats = !showingLiveStats && !liveDataUnmapped && opggFailedLane !== laneFilter;
+  const allEntries = liveEntries ?? localEntries;
 
   const filteredEntries = useMemo(() => {
     if (tierFilter === 'ALL') return allEntries;
     return allEntries.filter((entry) => entry.tier === tierFilter);
   }, [allEntries, tierFilter]);
 
-  const maxScore = allEntries[0]?.score ?? 50;
+  const opggPosition = laneFilter === 'ALL' ? 'all' : laneFilter.toLowerCase();
+  const opggTierUrl = `https://op.gg/lol/champions?${laneFilter === 'ALL' ? '' : `position=${opggPosition}&`}region=global&tier=emerald_plus&type=ranked`;
 
   const grouped = useMemo(() => {
     const groups: Record<TierListEntry['tier'], Array<TierListEntry & { rank: number }>> = {
@@ -92,7 +153,12 @@ export function TierListPanel({
       B: [],
     };
     const rankMap = new Map<string, number>();
-    allEntries.forEach((e, idx) => rankMap.set(e.champion.id, idx + 1));
+    allEntries.forEach((e, idx) => {
+      rankMap.set(
+        e.champion.id,
+        showingLiveStats ? liveStatsByChampionId.get(e.champion.id)?.rank ?? idx + 1 : idx + 1,
+      );
+    });
 
     for (const entry of filteredEntries) {
       groups[entry.tier].push({
@@ -101,7 +167,7 @@ export function TierListPanel({
       });
     }
     return groups;
-  }, [allEntries, filteredEntries]);
+  }, [allEntries, filteredEntries, showingLiveStats, liveStatsByChampionId]);
 
   const tierBadgeClass = (tier: TierListEntry['tier']) => {
     if (tier === 'S+') return 'tier-Splus';
@@ -110,8 +176,18 @@ export function TierListPanel({
     return 'tier-A';
   };
 
-  const isSearchingOrFilteringTier = tierFilter !== 'ALL';
+  const tierDisplayLabel = (tier: TierListEntry['tier']) => {
+    if (!showingLiveStats) return `Local ${tier}`;
+    const labels: Record<TierListEntry['tier'], string> = {
+      'S+': 'Top 12%',
+      S: lang === 'en' ? 'Next 22%' : 'Siguiente 22%',
+      A: lang === 'en' ? 'Next 34%' : 'Siguiente 34%',
+      B: lang === 'en' ? 'Rest 32%' : 'Resto 32%',
+    };
+    return labels[tier];
+  };
 
+  const isSearchingOrFilteringTier = tierFilter !== 'ALL';
   if (spotlightChamp) {
     return (
       <ChampionSpotlight
@@ -134,10 +210,12 @@ export function TierListPanel({
           </div>
           <div>
             <h2 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800, color: 'var(--ink-primary)' }}>
-              {t.tierListTitle} · {dataset.version}
+              {showingLiveStats ? t.tierListLiveTitle : t.tierListTitle}
             </h2>
             <p style={{ margin: '2px 0 0', fontSize: '0.82rem', color: 'var(--ink-secondary)', fontWeight: 500 }}>
-              {t.tierListSub.replace('{version}', dataset.version)}
+              {showingLiveStats
+                ? t.tierListLiveSub.replace('{lane}', laneLabels[laneFilter])
+                : t.tierListSub.replace('{version}', dataset.version)}
             </p>
             <p
               style={{
@@ -152,8 +230,27 @@ export function TierListPanel({
               title={t.tierListDisclaimer}
             >
               <Info size={12} aria-hidden="true" />
-              {t.tierListDisclaimer}
+              {showingLiveStats ? t.tierListLiveDisclaimer : t.tierListDisclaimer}
             </p>
+            {showingLiveStats && opggData && (
+              <p className="tier-live-status" role="status">
+                <span className="patch-dot" />
+                {t.tierListLiveUpdated.replace('{time}', formatRelativeTime(opggData.fetchedAt, lang))}
+              </p>
+            )}
+            {!showingLiveStats && (opggFailedLane === laneFilter || liveDataUnmapped) && (
+              <p className="tier-fallback-status" role="status">
+                {liveDataUnmapped ? t.tierListUnmappedStatus : t.tierListFallbackStatus}
+              </p>
+            )}
+            {loadingLiveStats && (
+              <p className="tier-loading-status" role="status">{t.tierListLoadingStatus}</p>
+            )}
+            <a href={opggTierUrl} target="_blank" rel="noreferrer" className="tier-source-link">
+              <ExternalLink size={12} aria-hidden="true" />
+              {t.tierSourceLink}
+              <span>· {lang === 'en' ? 'Global Emerald+' : 'Global Esmeralda+'}</span>
+            </a>
           </div>
         </div>
 
@@ -195,7 +292,7 @@ export function TierListPanel({
                   className={`filter-pill ${isActive ? 'active' : ''}`}
                   style={{ padding: '6px 12px', fontSize: '0.78rem' }}
                 >
-                  {tier === 'ALL' ? (lang === 'en' ? 'All Tiers' : 'Todos') : `Tier ${tier}`}
+                  {tier === 'ALL' ? (lang === 'en' ? 'All groups' : 'Todos los grupos') : tierDisplayLabel(tier)}
                 </button>
               );
             })}
@@ -231,10 +328,12 @@ export function TierListPanel({
                     className={`tier-badge ${tierBadgeClass(tier)}`}
                     style={{ fontSize: '0.84rem', padding: '5px 12px' }}
                   >
-                    Tier {tier}
+                    {tierDisplayLabel(tier)}
                   </span>
                   <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--ink-primary)' }}>
-                    {lang === 'en' ? meta.descEn : meta.descEs}
+                    {showingLiveStats
+                      ? lang === 'en' ? 'OP.GG rank percentile' : 'Percentil del ranking OP.GG'
+                      : lang === 'en' ? meta.descEn : meta.descEs}
                   </span>
                   <span style={{ fontSize: '0.76rem', color: 'var(--ink-muted)', fontWeight: 600 }}>
                     ({list.length})
@@ -266,7 +365,6 @@ export function TierListPanel({
                 <div className="grid-tierlist">
                   {list.map((item) => {
                     const name = lang === 'en' ? item.champion.nameEn : item.champion.nameEs;
-                    const scorePct = Math.min(100, Math.max(45, Math.round((item.score / maxScore) * 100)));
 
                     return (
                       <article key={item.champion.id} className="tier-champ-card">
@@ -354,12 +452,15 @@ export function TierListPanel({
                                 {formatChampionTag(item.champion.tags[0] ?? 'Fighter', lang)}
                               </span>
                             </div>
+                            {showingLiveStats && (() => {
+                              const stats = liveStatsByChampionId.get(item.champion.id);
+                              if (!stats) return null;
+                              return <div className="tier-live-stats">
+                                {stats.winRate !== null && <span>{stats.winRate.toFixed(2)}% {t.winRateLabel}</span>}
+                                {stats.pickRate !== null && <span>{stats.pickRate.toFixed(2)}% {t.pickRateLabel}</span>}
+                              </div>;
+                            })()}
                           </div>
-                        </div>
-
-                        {/* Compact Meta Score Bar */}
-                        <div className="advantage-track" style={{ height: 5 }}>
-                          <div className="advantage-fill" style={{ width: `${scorePct}%` }} />
                         </div>
 
                         {/* Clean Compact Action Row */}

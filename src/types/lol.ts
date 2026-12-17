@@ -62,7 +62,7 @@ export interface CounterPick {
   lanes: Lane[];
   reasonEs: string;
   tipsEs: string[];
-  source: 'curated' | 'meta-engine';
+  source: 'curated' | 'meta-engine' | 'lane-fallback';
 }
 
 export interface TierListEntry {

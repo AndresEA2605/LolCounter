@@ -118,6 +118,7 @@ describe('counterEngine', () => {
 
     expect(picks.length).toBeGreaterThan(0);
     expect(picks.every((pick) => pick.lanes.includes('SUPPORT'))).toBe(true);
+    expect(picks.every((pick) => pick.source === 'lane-fallback')).toBe(true);
   });
 
   it('does not crash and produces a build when item data is empty', () => {
@@ -170,6 +171,16 @@ describe('counterEngine', () => {
     expect(scoreFor(topTier, 'Zaahen') ?? 0).toBeGreaterThan(
       scoreFor(topTier, 'MetaControl') ?? 0,
     );
+
+    const thresh = champion('Thresh', 'Thresh', ['Support'], 4, 6);
+    const supportControl = champion('SupportControl', 'Control', ['Support'], 4, 6);
+    const supportDataset = dataset([thresh, supportControl]);
+    const supportScore = scoreFor(getPatchTierList(supportDataset, 'SUPPORT'), 'Thresh') ?? 0;
+    const futureSupportScore = scoreFor(
+      getPatchTierList({ ...supportDataset, version: '16.25.1' }, 'SUPPORT'),
+      'Thresh',
+    ) ?? 0;
+    expect(supportScore - futureSupportScore).toBe(16);
 
     const allRolesTier = getPatchTierList(currentDataset, 'ALL');
     expect(scoreFor(allRolesTier, 'Zaahen')).toBe(scoreFor(allRolesTier, 'MetaControl'));

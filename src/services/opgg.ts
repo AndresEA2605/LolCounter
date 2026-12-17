@@ -25,8 +25,25 @@ export interface OpggBuildData {
   fetchedAt: number;
 }
 
+export interface OpggTierEntry {
+  rank: number;
+  championSlug: string;
+  championName: string;
+  winRate: number | null;
+  pickRate: number | null;
+  banRate: number | null;
+}
+
+export interface OpggTierData {
+  lane: Lane | 'ALL';
+  entries: OpggTierEntry[];
+  sourceUrl: string;
+  fetchedAt: number;
+}
+
 const CACHE_PREFIX = 'lol_counter_opgg_v1_';
 const CACHE_TTL_MS = 1000 * 60 * 60 * 6;
+const TIER_CACHE_TTL_MS = 1000 * 60 * 15;
 const NEGATIVE_TTL_MS = 1000 * 60 * 3; // no martillear OP.GG si acaba de fallar
 const REQUEST_TIMEOUT_MS = 12_000;
 
@@ -73,16 +90,110 @@ export function buildOpggMatchupUrl(
   return `https://www.op.gg/lol/champions/${mySlug}/counters/${opggLane}?region=global&type=ranked&target_champion=${enemySlug}`;
 }
 
-function readCache<T>(key: string): T | null {
+function readCache<T>(key: string, ttlMs = CACHE_TTL_MS): T | null {
   try {
     const raw = localStorage.getItem(`${CACHE_PREFIX}${key}`);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as { ts: number; data: T };
-    if (Date.now() - parsed.ts > CACHE_TTL_MS) return null;
+    if (Date.now() - parsed.ts > ttlMs) return null;
     return parsed.data;
   } catch {
     return null;
   }
+}
+
+function stripHtml(value: string): string {
+  return value
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, '')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&#x27;|&#39;/gi, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function parsePercent(cellHtml: string | undefined): number | null {
+  if (!cellHtml) return null;
+  const match = stripHtml(cellHtml).match(/(\d{1,2}(?:\.\d+)?)\s*%/);
+  if (!match) return null;
+  const value = Number(match[1]);
+  return Number.isFinite(value) && value >= 0 && value <= 100 ? value : null;
+}
+
+export function parseOpggTierHtml(html: string): OpggTierEntry[] {
+  const entries: OpggTierEntry[] = [];
+  const seen = new Set<string>();
+  const rows = html.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi);
+
+  for (const rowMatch of rows) {
+    const row = rowMatch[1];
+    const championMatch = row.match(
+      /href=["']\/lol\/champions\/([^/"'?]+)\/build(?:\/[^"']*)?["']/i,
+    );
+    if (!championMatch) continue;
+    const championSlug = championMatch[1].toLowerCase();
+    if (seen.has(championSlug)) continue;
+
+    const cells = [...row.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)].map((cell) => cell[1]);
+    if (cells.length < 6) continue;
+    const rankText = stripHtml(cells[0]).match(/^\d+/)?.[0];
+    const rank = Number(rankText);
+    const nameMatch = row.match(/<strong\b[^>]*>([\s\S]*?)<\/strong>/i);
+    const championName = nameMatch ? stripHtml(nameMatch[1]) : '';
+    if (!Number.isInteger(rank) || rank < 1 || !championName) continue;
+
+    entries.push({
+      rank,
+      championSlug,
+      championName,
+      winRate: parsePercent(cells[4]),
+      pickRate: parsePercent(cells[5]),
+      banRate: parsePercent(cells[6]),
+    });
+    seen.add(championSlug);
+  }
+
+  return entries.sort((a, b) => a.rank - b.rank);
+}
+
+function buildOpggTierUrl(lane: Lane | 'ALL'): string {
+  const params = new URLSearchParams({
+    region: 'global',
+    tier: 'emerald_plus',
+    type: 'ranked',
+  });
+  if (lane !== 'ALL') params.set('position', laneToOpgg(lane));
+  return `https://op.gg/lol/champions?${params.toString()}`;
+}
+
+export async function fetchOpggTierList(lane: Lane | 'ALL'): Promise<OpggTierData> {
+  const lanePath = lane === 'ALL' ? 'all' : laneToOpgg(lane);
+  const cacheKey = `tier:${lanePath}`;
+  const cached = readCache<OpggTierData>(cacheKey, TIER_CACHE_TTL_MS);
+  if (cached) return cached;
+  if (readNegativeCache(cacheKey)) throw new Error('OP.GG no disponible (reintentando en unos minutos)');
+
+  const sourceUrl = buildOpggTierUrl(lane);
+  let html: string;
+  try {
+    html = await fetchOpggHtml(`/api/opgg/tier/${lanePath}`);
+  } catch (error) {
+    writeNegativeCache(cacheKey);
+    throw error;
+  }
+
+  const entries = parseOpggTierHtml(html);
+  if (entries.length < 10) {
+    writeNegativeCache(cacheKey);
+    throw new Error('OP.GG no devolvió una tabla de posiciones completa');
+  }
+  clearNegativeCache(cacheKey);
+  const data: OpggTierData = { lane, entries, sourceUrl, fetchedAt: Date.now() };
+  writeCache(cacheKey, data);
+  return data;
 }
 
 function writeCache<T>(key: string, data: T): void {

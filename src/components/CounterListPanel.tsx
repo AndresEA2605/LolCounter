@@ -28,12 +28,6 @@ const LANE_OPTIONS: Array<{ value: Lane | 'ALL'; label: string }> = [
   { value: 'SUPPORT', label: 'Soporte' },
 ];
 
-const TIER_ADVANTAGE: Record<'S+' | 'S' | 'A', number> = {
-  'S+': 92,
-  S: 78,
-  A: 64,
-};
-
 export function CounterListPanel({
   dataset,
   lang,
@@ -280,7 +274,6 @@ export function CounterListPanel({
                   : pick.tier === 'S'
                     ? 'tier-S'
                     : 'tier-A';
-              const advantagePct = TIER_ADVANTAGE[pick.tier];
               const isExpanded = Boolean(expandedIds[pick.champion.id]);
               const isBestPick = index === 0;
               const opggCandidate = activeOpggData?.candidates.find(
@@ -364,7 +357,7 @@ export function CounterListPanel({
                                     color: 'var(--accent-violet)',
                                   }}
                                 >
-                                  {lang === 'en' ? 'Best match' : 'Mejor respuesta'}
+                                  {lang === 'en' ? 'Top local option' : 'Prioridad local'}
                                 </span>
                               )}
                             </div>
@@ -379,35 +372,17 @@ export function CounterListPanel({
                               {pick.lanes.join(' / ')} ·{' '}
                               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
                                 <Sparkles size={11} color="var(--accent-violet)" />
-                                {pick.source === 'curated' ? t.curatedMatchup : t.metaEngine}
+                                {pick.source === 'curated'
+                                  ? t.curatedMatchup
+                                  : pick.source === 'lane-fallback'
+                                    ? t.laneFallback
+                                    : t.metaEngine}
                               </span>
                             </div>
                           </div>
-                          <span className={`tier-badge ${tierClass}`}>{pick.tier}</span>
-                        </div>
-
-                        <div style={{ marginTop: 10 }} title={t.laneAdvantageHint}>
-                          <div className="advantage-track">
-                            <div
-                              className="advantage-fill"
-                              style={{ width: `${advantagePct}%` }}
-                            />
-                          </div>
-                          <div
-                            style={{
-                              display: 'flex',
-                              justifyContent: 'space-between',
-                              fontSize: '0.72rem',
-                              color: 'var(--ink-secondary)',
-                              fontWeight: 600,
-                              marginTop: 4,
-                            }}
-                          >
-                            <span>{t.laneAdvantage}</span>
-                            <span style={{ color: 'var(--ink-primary)', fontWeight: 700 }}>
-                              {advantagePct}/100%
-                            </span>
-                          </div>
+                          {pick.source === 'curated' && (
+                            <span className={`tier-badge ${tierClass}`}>{pick.tier}</span>
+                          )}
                         </div>
 
                         {opggCandidate && (
@@ -433,9 +408,7 @@ export function CounterListPanel({
                           >
                             <span>OP.GG</span>
                             <span>
-                              {opggCandidate.winRate
-                                ? `${opggCandidate.winRate.toFixed(2)}% WR`
-                                : 'Datos del parche'}
+                              {lang === 'en' ? 'Matchup data' : 'Datos del enfrentamiento'}
                             </span>
                           </a>
                         )}

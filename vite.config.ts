@@ -9,15 +9,19 @@ const opggMiddleware = () => ({
         const requestUrl = new URL(req.url ?? '', 'http://localhost');
         const parts = requestUrl.pathname.split('/').filter(Boolean);
         const kind = parts[0];
-        const champion = parts[1];
+        const subject = parts[1];
         const lane = parts[2];
-        if (!champion || !lane || (kind !== 'counters' && kind !== 'build')) {
+        let target: string;
+        if (kind === 'tier' && parts.length === 2 && subject && /^[a-z]+$/.test(subject)) {
+          const position = subject === 'all' ? '' : `position=${subject}&`;
+          target = `https://op.gg/lol/champions?${position}region=global&tier=emerald_plus&type=ranked`;
+        } else if (subject && lane && (kind === 'counters' || kind === 'build')) {
+          target = `https://op.gg/lol/champions/${encodeURIComponent(subject)}/${kind}/${encodeURIComponent(lane)}?region=global&type=ranked&tier=emerald_plus`;
+        } else {
           res.statusCode = 400;
           res.end('Invalid OP.GG request');
           return;
         }
-        const page = kind === 'counters' ? 'counters' : 'build';
-        const target = `https://op.gg/lol/champions/${encodeURIComponent(champion)}/${page}/${encodeURIComponent(lane)}?region=global&type=ranked&tier=emerald_plus`;
         const response = await fetch(target, {
           headers: {
             'accept': 'text/html',
@@ -43,15 +47,19 @@ const opggMiddleware = () => ({
         const requestUrl = new URL(req.url ?? '', 'http://localhost');
         const parts = requestUrl.pathname.split('/').filter(Boolean);
         const kind = parts[0];
-        const champion = parts[1];
+        const subject = parts[1];
         const lane = parts[2];
-        if (!champion || !lane || (kind !== 'counters' && kind !== 'build')) {
+        let target: string;
+        if (kind === 'tier' && parts.length === 2 && subject && /^[a-z]+$/.test(subject)) {
+          const position = subject === 'all' ? '' : `position=${subject}&`;
+          target = `https://op.gg/lol/champions?${position}region=global&tier=emerald_plus&type=ranked`;
+        } else if (subject && lane && (kind === 'counters' || kind === 'build')) {
+          target = `https://op.gg/lol/champions/${encodeURIComponent(subject)}/${kind}/${encodeURIComponent(lane)}?region=global&type=ranked&tier=emerald_plus`;
+        } else {
           res.statusCode = 400;
           res.end('Invalid OP.GG request');
           return;
         }
-        const page = kind === 'counters' ? 'counters' : 'build';
-        const target = `https://op.gg/lol/champions/${encodeURIComponent(champion)}/${page}/${encodeURIComponent(lane)}?region=global&type=ranked&tier=emerald_plus`;
         const response = await fetch(target, {
           headers: {
             'accept': 'text/html',

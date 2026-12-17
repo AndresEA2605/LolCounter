@@ -336,9 +336,9 @@ export function getCountersForChampion(
         champion: champ,
         tier: 'A',
         lanes: [fallbackLane],
-        reasonEs: `Opción sólida en ${fallbackLane} para responder al perfil de ${enemy.nameEs} (${formatChampionTags(enemy.tags, 'es', ' / ')}).`,
+        reasonEs: `Alternativa general de ${fallbackLane} contra un rival de perfil ${formatChampionTags(enemy.tags, 'es', ' / ')}. No es un counter estadístico confirmado.`,
         tipsEs: ['Controla la oleada y juega alrededor de tus tiempos de enfriamiento.'],
-        source: 'meta-engine',
+        source: 'lane-fallback',
       });
       if (results.length >= 6) break;
     }
@@ -972,9 +972,10 @@ export function getCounterBuild(
   return getTeamCounterBuild(myChamp, [enemyChamp], dataset);
 }
 
-// Snapshot manual de OP.GG Ranked Solo/Duo, Global Emerald+, patch 16.24
-// (Data Dragon 16.24.1). Al cambiar el parche, estos bonuses dejan de aplicarse
-// hasta que se audite una nueva snapshot.
+// Snapshot manual de OP.GG Ranked Solo/Duo, Global Emerald+, patch 16.24,
+// revisada el 2026-12-17 (Data Dragon 16.24.1). Es solo una referencia para el
+// ranking local; no equivale a win-rate ni reemplaza la lista viva por línea.
+// Al cambiar la versión Data Dragon, estos bonuses dejan de aplicarse.
 const META_BONUS_VERSION = '16.24.1';
 const META_BONUS_CHAMPS_ALL: Record<string, number> = {
   Sion: 16,
@@ -1035,15 +1036,16 @@ const META_BONUS_CHAMPS_BY_LANE: Record<Lane, Record<string, number>> = {
     Velkoz: 10,
   },
   SUPPORT: {
-    Lulu: 16,
-    Blitzcrank: 15,
-    Thresh: 14,
-    Braum: 13,
-    Zilean: 12,
-    Brand: 11,
-    Elise: 10,
-    Rell: 9,
-    Leona: 8,
+    Thresh: 16,
+    Nami: 15,
+    Blitzcrank: 14,
+    Senna: 13,
+    Leona: 12,
+    Alistar: 11,
+    Braum: 10,
+    Lulu: 9,
+    Rell: 8,
+    Soraka: 7,
   },
 };
 

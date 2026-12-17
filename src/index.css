@@ -528,6 +528,13 @@ input::placeholder {
 .journey-steps li > span { display: grid; place-items: center; width: 22px; height: 22px; border: 1px solid var(--border-subtle); border-radius: 50%; font-size: 0.68rem; }
 .journey-steps li.current { color: var(--accent-violet); }
 .journey-steps li.current > span, .journey-steps li.done > span { color: white; border-color: var(--accent-violet); background: var(--accent-violet); }
+.tier-source-link { display: inline-flex; align-items: center; gap: 5px; margin-top: 5px; color: var(--accent-violet); font-size: 0.73rem; font-weight: 750; text-decoration: none; }
+.tier-source-link:hover { text-decoration: underline; }
+.tier-source-link span { color: var(--ink-muted); font-weight: 600; }
+.tier-live-status { display: inline-flex; align-items: center; gap: 6px; margin: 4px 0 0; color: var(--accent-mint-ink); font-size: 0.72rem; font-weight: 700; }
+.tier-fallback-status { margin: 4px 0 0; color: var(--ink-muted); font-size: 0.72rem; font-weight: 650; }
+.tier-loading-status { margin: 4px 0 0; color: var(--ink-muted); font-size: 0.72rem; font-weight: 650; }
+.tier-live-stats { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 4px; color: var(--ink-secondary); font-size: 0.68rem; font-weight: 700; }
 
 .desktop-tabs {
   display: none;
