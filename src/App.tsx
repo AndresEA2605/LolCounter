@@ -200,8 +200,28 @@ export function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const activeSplashId =
+    activeTab === 'build'
+      ? (myChampion?.id ?? enemyTeam[0]?.id ?? 'Yasuo')
+      : (enemyChampion?.id ?? 'Aatrox');
+
   return (
-    <div className="app-shell">
+    <>
+      <div className="lol-backdrop" aria-hidden="true">
+        <div
+          key={activeSplashId}
+          className="lol-backdrop-splash"
+          style={{
+            backgroundImage: `url(https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${activeSplashId}_0.jpg)`,
+          }}
+        />
+        <div className="lol-backdrop-hexgrid" />
+        <div className="lol-backdrop-orb lol-orb-1" />
+        <div className="lol-backdrop-orb lol-orb-2" />
+        <div className="lol-backdrop-scrim" />
+      </div>
+
+      <div className="app-shell">
       {/* Clean Top Bar */}
       <header className="app-header">
         <button
@@ -608,6 +628,7 @@ export function App() {
         </>
       )}
     </div>
+    </>
   );
 }
 
