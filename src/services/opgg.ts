@@ -50,6 +50,15 @@ function laneToOpgg(lane: Lane | 'ALL'): string {
   return lane.toLowerCase();
 }
 
+/** Un filtro explícito del usuario prevalece sobre la línea principal sugerida. */
+export function resolveOpggLane(
+  laneFilter: Lane | 'ALL',
+  suggestedLanes: Lane[],
+): Lane | 'ALL' {
+  if (laneFilter !== 'ALL') return laneFilter;
+  return suggestedLanes[0] ?? 'MID';
+}
+
 export function buildOpggMatchupUrl(
   myNameEn: string,
   enemyNameEn: string | null | undefined,

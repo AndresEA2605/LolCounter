@@ -68,6 +68,27 @@ for (const e of mapEntries) {
 }
 console.log(`Mapa de líneas: ${mapEntries.length}/${championIds.size} campeones cubiertos`);
 
+// Overrides de campeón cuyo perfil curado prevalece sobre el mapa general.
+const profilesStart = knowledge.indexOf('export const CHAMPION_PROFILES');
+const profilesBlock = knowledge.slice(profilesStart);
+const profilesWithLanes = [...profilesBlock.matchAll(/^  ([A-Za-z]+): \{([\s\S]*?)^  \},/gm)]
+  .filter(([, , body]) => {
+    const traitsIndex = body.indexOf('\n    traits:');
+    const profileHeader = traitsIndex >= 0 ? body.slice(0, traitsIndex) : body;
+    return /\blanes:\s*\[/.test(profileHeader);
+  });
+for (const [, id, body] of profilesWithLanes) {
+  const lanesMatch = body.match(/\blanes:\s*\[([^\]]*)\]/);
+  if (!lanesMatch) continue;
+  if (!championIds.has(id)) errors.push(`[perfil] Campeón inexistente en ${patch}: ${id}`);
+  const lanes = lanesMatch[1].split(',').map((s) => s.trim().replace(/'/g, '')).filter(Boolean);
+  if (lanes.length === 0) errors.push(`[perfil] ${id} tiene una lista de líneas vacía`);
+  for (const lane of lanes) {
+    if (!LANES.has(lane)) errors.push(`[perfil] ${id} tiene línea inválida: ${lane}`);
+  }
+}
+console.log(`Overrides de línea curados verificados: ${profilesWithLanes.length}`);
+
 // --- 2. Campeones citados en el conocimiento curado ------------------------
 const engine = await read('src/engine/counterEngine.ts');
 const citedChampions = new Set();

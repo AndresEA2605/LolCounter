@@ -211,6 +211,8 @@ export interface CuratedCounterEntry {
 }
 
 export interface ChampionMetaProfile {
+  /** Líneas curadas tienen prioridad sobre el mapa general y el heurístico. */
+  lanes?: Lane[];
   traits: ChampTrait[];
   counters: CuratedCounterEntry[];
 }
@@ -319,6 +321,7 @@ export const CHAMPION_PROFILES: Record<string, ChampionMetaProfile> = {
     ],
   },
   Yasuo: {
+    lanes: ['MID', 'TOP', 'ADC'],
     traits: ['mobileDash', 'crit', 'autoAttacker', 'shielding'],
     counters: [
       {
@@ -385,6 +388,7 @@ export const CHAMPION_PROFILES: Record<string, ChampionMetaProfile> = {
     ],
   },
   Zed: {
+    lanes: ['MID'],
     traits: ['mobileDash', 'burstAD'],
     counters: [
       {
@@ -817,6 +821,7 @@ export const CHAMPION_PROFILES: Record<string, ChampionMetaProfile> = {
     ],
   },
   Sylas: {
+    lanes: ['MID', 'TOP'],
     traits: ['heavyHeal', 'mobileDash', 'burstAP'],
     counters: [
       {

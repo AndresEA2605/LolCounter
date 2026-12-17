@@ -8,7 +8,7 @@ import { ChampionPicker } from './ChampionPicker';
 import { ChampionSpotlight } from './ChampionSpotlight';
 import { GuideBubble } from './GuideBubble';
 import { TierListPanel } from './TierListPanel';
-import { championToOpggSlug, fetchOpggCounters, type OpggCounterData } from '../services/opgg';
+import { championToOpggSlug, fetchOpggCounters, resolveOpggLane, type OpggCounterData } from '../services/opgg';
 
 interface CounterListPanelProps {
   dataset: PatchDataset;
@@ -63,7 +63,7 @@ export function CounterListPanel({
   }, [enemyChampion, dataset, laneFilter]);
 
   const opggQueryLane: Lane | 'ALL' =
-    laneFilter === 'ALL' ? (enemyChampion ? (inferLanes(enemyChampion)[0] ?? 'MID') : 'ALL') : laneFilter;
+    enemyChampion ? resolveOpggLane(laneFilter, inferLanes(enemyChampion)) : 'ALL';
   const opggRequestKey = enemyChampion
     ? `${championToOpggSlug(enemyChampion.nameEn)}:${opggQueryLane}`
     : '';
@@ -90,7 +90,9 @@ export function CounterListPanel({
   }, [enemyChampion, opggQueryLane, opggRequestKey]);
 
   const activeOpggData =
-    enemyChampion && opggData?.championSlug === championToOpggSlug(enemyChampion.nameEn)
+    enemyChampion &&
+    opggData?.championSlug === championToOpggSlug(enemyChampion.nameEn) &&
+    opggData.lane === opggQueryLane
       ? opggData
       : null;
 
@@ -120,7 +122,6 @@ export function CounterListPanel({
           lang={lang}
           onSelect={(c) => {
             onSelectEnemy(c);
-            setLaneFilter('ALL');
             setExpandedIds({});
           }}
         />
@@ -139,7 +140,6 @@ export function CounterListPanel({
                 lang={lang}
                 onSelect={(c) => {
                   onSelectEnemy(c);
-                  setLaneFilter('ALL');
                   setExpandedIds({});
                 }}
               />

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { getCounterBuild, getCountersForChampion, getLaneThreatProfile, getPatchTierList, getTeamCounterBuild, inferLanes, inferTraits } from './counterEngine';
 import { normalizeSearchText } from '../services/ddragon';
-import { championToOpggSlug } from '../services/opgg';
+import { championToOpggSlug, resolveOpggLane } from '../services/opgg';
 import type { ChampionData, ItemData, PatchDataset } from '../types/lol';
 
 function champion(
@@ -213,7 +213,7 @@ describe('counterEngine', () => {
     }
   });
 
-  it('resuelve las líneas desde el mapa curado (fuente única de verdad)', () => {
+  it('resuelve las líneas del mapa para los campeones sin override de perfil', () => {
     const camille = champion('Camille', 'Camille', ['Fighter', 'Assassin'], 8, 2);
     const viego = champion('Viego', 'Viego', ['Fighter', 'Assassin'], 8, 2);
     const locke = champion('Locke', 'Locke', ['Assassin', 'Mage'], 6, 8);
@@ -225,6 +225,31 @@ describe('counterEngine', () => {
     expect(inferLanes(locke)).toEqual(['MID', 'JUNGLE']);
     expect(inferLanes(yunara)).toEqual(['ADC']);
     expect(inferLanes(zaahen)).toEqual(['TOP', 'JUNGLE']);
+  });
+
+  it('prioriza líneas de perfil sobre mapa y heurístico', () => {
+    const yasuo = champion('Yasuo', 'Yasuo', ['Fighter', 'Assassin']);
+    const sylas = champion('Sylas', 'Sylas', ['Mage', 'Assassin']);
+    const zed = champion('Zed', 'Zed', ['Assassin']);
+
+    expect(inferLanes(yasuo)).toEqual(['MID', 'TOP', 'ADC']);
+    expect(inferLanes(sylas)).toEqual(['MID', 'TOP']);
+    expect(inferLanes(zed)).toEqual(['MID']);
+  });
+
+  it('usa el contexto de línea elegido antes que la línea principal del campeón para OP.GG', () => {
+    expect(resolveOpggLane('TOP', ['ADC', 'TOP'])).toBe('TOP');
+    expect(resolveOpggLane('MID', ['ADC', 'MID'])).toBe('MID');
+    expect(resolveOpggLane('ADC', ['SUPPORT', 'ADC'])).toBe('ADC');
+    expect(resolveOpggLane('ALL', ['SUPPORT', 'ADC'])).toBe('SUPPORT');
+  });
+
+  it('no permite que quien llama mute los traits cacheados', () => {
+    const unknown = champion('UnknownTraitCopy', 'Unknown', ['Mage'], 2, 9);
+    const firstResult = inferTraits(unknown);
+    firstResult.push('heavyHeal');
+
+    expect(inferTraits(unknown)).not.toContain('heavyHeal');
   });
 
   it('usa el heurístico de tags solo con campeones fuera del mapa (futuros lanzamientos)', () => {
@@ -245,11 +270,14 @@ describe('counterEngine', () => {
 
   it('devuelve una copia para que nadie mute el mapa compartido', () => {
     const camille = champion('Camille', 'Camille', ['Fighter', 'Assassin'], 8, 2);
+    const yasuo = champion('Yasuo', 'Yasuo', ['Fighter', 'Assassin']);
 
     const lanes = inferLanes(camille);
     lanes.push('ADC');
+    inferLanes(yasuo).push('SUPPORT');
 
     expect(inferLanes(camille)).toEqual(['TOP']);
+    expect(inferLanes(yasuo)).toEqual(['MID', 'TOP', 'ADC']);
   });
 
   it('nunca recomienda ítems que Riot marcó como no comprables', () => {

@@ -74,8 +74,11 @@ export function inferLanes(champ: ChampionData): Lane[] {
 }
 
 function computeLanes(champ: ChampionData): Lane[] {
-  // Única fuente de verdad: CHAMPION_LANE_MAP, en orden de popularidad de línea
-  // (auditoría OP.GG). El primer elemento es la línea principal del campeón.
+  const curated = CHAMPION_PROFILES[champ.id]?.lanes;
+  if (curated && curated.length > 0) return [...curated];
+
+  // El mapa general cubre el parche; el heurístico queda como respaldo para
+  // campeones nuevos hasta que se añadan al mapa o a un perfil curado.
   const mapped = CHAMPION_LANE_MAP[champ.id];
   if (mapped && mapped.length > 0) return [...mapped];
 
