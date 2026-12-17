@@ -196,8 +196,8 @@ export function CounterListPanel({
               tone="violet"
               text={
                 lang === 'en'
-                  ? 'Filter by your lane or tap "View Counter Build" on your pick'
-                  : 'Filtra por tu línea o pulsa "Ver Counter Build" en el campeón que elijas'
+              ? 'Choose your lane, then open the item plan for a recommended pick'
+              : 'Elige tu línea y abre el plan de objetos del campeón recomendado'
               }
             />
             <div
@@ -364,7 +364,7 @@ export function CounterListPanel({
                                     color: 'var(--accent-violet)',
                                   }}
                                 >
-                                  {lang === 'en' ? 'Best Pick' : 'Top Counter'}
+                                  {lang === 'en' ? 'Best match' : 'Mejor respuesta'}
                                 </span>
                               )}
                             </div>

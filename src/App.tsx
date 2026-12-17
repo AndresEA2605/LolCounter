@@ -482,6 +482,26 @@ export function App() {
       )}
 
       {/* Main Content */}
+      {dataset && !loading && !error && (
+        <section className="journey-guide" aria-label={lang === 'en' ? 'How to use LoL Counter' : 'Cómo usar LoL Counter'}>
+          <div className="journey-guide-copy">
+            <strong>{lang === 'en' ? 'Your quick game plan' : 'Tu ayuda rápida para la partida'}</strong>
+            <span>{lang === 'en' ? 'Choose an opponent, find a response, then check your items.' : 'Elige un rival, encuentra una respuesta y revisa qué objetos comprar.'}</span>
+          </div>
+          <ol className="journey-steps" aria-label={lang === 'en' ? 'Progress' : 'Pasos'}>
+            {[
+              lang === 'en' ? 'Choose opponent' : 'Elige rival',
+              lang === 'en' ? 'Find a response' : 'Busca respuesta',
+              lang === 'en' ? 'Plan your items' : 'Prepara objetos',
+            ].map((label, index) => {
+              const currentStep = activeTab === 'build' ? 2 : enemyChampion ? 1 : 0;
+              return <li key={label} className={index === currentStep ? 'current' : index < currentStep ? 'done' : ''} aria-current={index === currentStep ? 'step' : undefined}>
+                <span>{index + 1}</span>{label}
+              </li>;
+            })}
+          </ol>
+        </section>
+      )}
       {loading ? (
         <div
           className="surface-card"
@@ -589,7 +609,7 @@ export function App() {
                 <Shield size={18} />
                 <span>
                   <strong>{t.tabCountersShort}</strong>
-                  <small>{lang === 'es' ? 'Elegir counter por línea' : 'Pick a lane counter'}</small>
+                  <small>{lang === 'es' ? 'Encuentra un campeón que responda a tu rival' : 'Find a champion that answers your rival'}</small>
                 </span>
               </button>
               <button
@@ -604,7 +624,7 @@ export function App() {
                 <Wrench size={18} />
                 <span>
                   <strong>{t.tabBuildShort}</strong>
-                  <small>{lang === 'es' ? 'Objetos y juego actual' : 'Build and live game'}</small>
+                  <small>{lang === 'es' ? 'Mira qué objetos comprar' : 'See what items to buy'}</small>
                 </span>
               </button>
             </nav>
