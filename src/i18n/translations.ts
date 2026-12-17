@@ -57,6 +57,7 @@ export const UI_TEXT = {
     midGame: 'Mid Game (Objetivos)',
     lateGame: 'Late Game (Teamfights)',
     gold: 'oro',
+    cumulativeGoldHint: 'Coste total de los objetos listados hasta este paso: {total} oro; no descuenta componentes ya comprados.',
     tierListTitle: 'Tier List del Parche',
     tierListSub:
       'Clasificación estimada por el motor local del parche {version} (meta curado + estadísticas base). No son win-rates medidos.',
@@ -153,6 +154,7 @@ export const UI_TEXT = {
     midGame: 'Mid Game (Objectives)',
     lateGame: 'Late Game (Teamfights)',
     gold: 'gold',
+    cumulativeGoldHint: 'Total cost of listed items up to this step: {total} gold; previously purchased components are not deducted.',
     tierListTitle: 'Patch Tier List',
     tierListSub:
       'Local engine estimate for patch {version} (curated meta + base stats). These are not measured win rates.',

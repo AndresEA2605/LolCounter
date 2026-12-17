@@ -76,4 +76,15 @@ const opggMiddleware = () => ({
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), opggMiddleware()],
+  build: {
+    rollupOptions: {
+      output: {
+        // React estable en su propio chunk: cambia el código de la app sin
+        // invalidar la caché del framework en cada deploy.
+        manualChunks: {
+          react: ['react', 'react-dom', 'react/jsx-runtime'],
+        },
+      },
+    },
+  },
 })

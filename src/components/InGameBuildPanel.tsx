@@ -1046,8 +1046,24 @@ export function InGameBuildPanel({
                               color: 'var(--accent-amber-ink)',
                               whiteSpace: 'nowrap',
                             }}
+                            title={t.cumulativeGoldHint.replace(
+                              '{total}',
+                              String(step.cumulativeGold),
+                            )}
                           >
                             {step.item.goldTotal} {t.gold}
+                          </span>
+                        )}
+                        {step.cumulativeGold > step.item.goldTotal && step.item.goldTotal > 0 && (
+                          <span
+                            style={{
+                              fontSize: '0.7rem',
+                              fontWeight: 700,
+                              color: 'var(--ink-muted)',
+                              whiteSpace: 'nowrap',
+                            }}
+                          >
+                            Σ {step.cumulativeGold} {t.gold}
                           </span>
                         )}
                       </div>

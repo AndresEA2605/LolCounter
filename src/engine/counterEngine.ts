@@ -13,7 +13,20 @@ import type {
   TierListEntry,
 } from '../types/lol';
 
+// WeakMap evita reutilizar inferencias entre datasets/parches que comparten ids.
+const lanesCache = new WeakMap<ChampionData, Lane[]>();
+const traitsCache = new WeakMap<ChampionData, ChampTrait[]>();
+
 export function inferTraits(champ: ChampionData): ChampTrait[] {
+  const cachedTraits = traitsCache.get(champ);
+  if (cachedTraits) return [...cachedTraits];
+
+  const traits = [...computeTraits(champ)];
+  traitsCache.set(champ, traits);
+  return [...traits];
+}
+
+function computeTraits(champ: ChampionData): ChampTrait[] {
   const curated = CHAMPION_PROFILES[champ.id];
   if (curated) {
     return curated.traits;
@@ -51,6 +64,16 @@ export function inferTraits(champ: ChampionData): ChampTrait[] {
 }
 
 export function inferLanes(champ: ChampionData): Lane[] {
+  const cachedLanes = lanesCache.get(champ);
+  // Copia defensiva: el caller puede mutar el resultado sin envenenar la caché.
+  if (cachedLanes) return [...cachedLanes];
+
+  const lanes = computeLanes(champ);
+  lanesCache.set(champ, lanes);
+  return [...lanes];
+}
+
+function computeLanes(champ: ChampionData): Lane[] {
   // Única fuente de verdad: CHAMPION_LANE_MAP, en orden de popularidad de línea
   // (auditoría OP.GG). El primer elemento es la línea principal del campeón.
   const mapped = CHAMPION_LANE_MAP[champ.id];
@@ -720,6 +743,7 @@ export function getTeamCounterBuild(
   ) => {
     if (!item || orderedUsedIds.has(item.id)) return;
     orderedUsedIds.add(item.id);
+    const previousGold = orderedBuild.reduce((sum, step) => sum + step.item.goldTotal, 0);
     orderedBuild.push({
       stepNumber: orderedBuild.length + 1,
       stageEs,
@@ -728,6 +752,7 @@ export function getTeamCounterBuild(
       reasonEs,
       reasonEn,
       isMatchupSpecific,
+      cumulativeGold: previousGold + item.goldTotal,
     });
   };
 
@@ -942,10 +967,18 @@ const META_BONUS_CHAMPS: Record<string, number> = {
   Morgana: 12,
 };
 
+const tierListCache = new WeakMap<PatchDataset, Map<Lane | 'ALL', TierListEntry[]>>();
+
 export function getPatchTierList(
   dataset: PatchDataset,
   laneFilter: Lane | 'ALL' = 'ALL',
 ): TierListEntry[] {
+  // La identidad del dataset evita mezclar resultados de datos distintos con
+  // la misma versión y número de campeones (por ejemplo, datasets sintéticos).
+  let datasetCache = tierListCache.get(dataset);
+  const cached = datasetCache?.get(laneFilter);
+  if (cached) return [...cached];
+
   const scored = dataset.champions
     .map((champ) => {
       const lanes = inferLanes(champ);
@@ -976,7 +1009,7 @@ export function getPatchTierList(
     .sort((a, b) => b.score - a.score);
 
   const total = scored.length;
-  return scored.map((entry, idx) => {
+  const result = scored.map((entry, idx) => {
     const pct = total > 0 ? idx / total : 1;
     const tier: TierListEntry['tier'] =
       pct < 0.12 ? 'S+' : pct < 0.34 ? 'S' : pct < 0.68 ? 'A' : 'B';
@@ -985,6 +1018,12 @@ export function getPatchTierList(
       tier,
     };
   });
+  if (!datasetCache) {
+    datasetCache = new Map();
+    tierListCache.set(dataset, datasetCache);
+  }
+  datasetCache.set(laneFilter, result);
+  return [...result];
 }
 
 export function getLaneThreatProfile(enemy: ChampionData): LaneThreatProfile {

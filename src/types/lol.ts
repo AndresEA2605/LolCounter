@@ -103,6 +103,8 @@ export interface OrderedBuildStep {
   reasonEs: string;
   reasonEn: string;
   isMatchupSpecific?: boolean;
+  /** Suma del coste total de los objetos listados hasta este paso; no descuenta componentes previos. */
+  cumulativeGold: number;
 }
 
 export interface CounterBuildResult {
