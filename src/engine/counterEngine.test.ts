@@ -140,4 +140,15 @@ describe('counterEngine', () => {
     expect(championToOpggSlug('MonkeyKing')).toBe('wukong');
     expect(championToOpggSlug('Aurelion Sol')).toBe('aurelionsol');
   });
+
+  it('never recommends rushing anti-heal on 1st recall against heavy heal enemies', () => {
+    const lux = champion('Lux', 'Lux', ['Mage'], 2, 9);
+    const sylas = champion('Sylas', 'Sylas', ['Mage', 'Assassin'], 3, 8);
+    const data = dataset([lux, sylas]);
+
+    const build = getTeamCounterBuild(lux, [sylas], data);
+    const firstRecall = build.orderedBuild.find((s) => s.stageEs === '1.º Back');
+    expect(firstRecall).toBeUndefined();
+    expect(build.gameplanEs.early).toContain('No compres cortacuras en tu primer back');
+  });
 });

@@ -460,32 +460,34 @@ export function getTeamCounterBuild(
 
   if (enemyIsHeavyHeal) {
     if (myClass === 'TANK') {
-      pushUnique(
-        antiCounterItems,
-        findItem(dataset, ['3075', '3076'], ['Thornmail', 'Malla de Espinas', 'Bramble']),
-        'anti-counter',
-        `Aplica Heridas Graves cuando ${targetLabel} te golpee, cortando su curación.`,
-      );
+      if (enemyIsCritOrAA) {
+        pushUnique(
+          antiCounterItems,
+          findItem(dataset, ['3075', '3076'], ['Thornmail', 'Malla de Espinas', 'Bramble']),
+          'anti-counter',
+          `Aplica Heridas Graves cuando los atacantes rápidos de ${targetLabel} te peguen básicos.`,
+        );
+      }
     } else if (myClass === 'AP_MAGE' || myClass === 'AP_ASSASSIN' || myClass === 'ENCHANTER') {
       pushUnique(
         antiCounterItems,
-        findItem(dataset, ['3165', '3916'], ['Morellonomicon', 'Orbe del Olvido']),
+        findItem(dataset, ['3916', '3165'], ['Oblivion Orb', 'Orbe del Olvido', 'Morellonomicon']),
         'anti-counter',
-        `Reduce en 40% la curación de ${targetLabel} con tus habilidades.`,
+        `Quédate con Orbe del Olvido (800 oro) tras tu 1.º ítem: da el mismo 40% de cortacuras sin malgastar oro.`,
       );
     } else if (myClass === 'CRIT_MARKSMAN') {
       pushUnique(
         antiCounterItems,
         findItem(dataset, ['3033'], ['Mortal Reminder', 'Recordatorio Mortal']),
         'anti-counter',
-        `Combina penetración de armadura con Heridas Graves contra ${targetLabel}.`,
+        `En tiradores sí vale la pena terminarlo: te da penetración de armadura y Heridas Graves en un solo ítem.`,
       );
     } else {
       pushUnique(
         antiCounterItems,
-        findItem(dataset, ['6609', '3123'], ['Chempunk Chainsword', 'Espada Sierra']),
+        findItem(dataset, ['3123', '6609'], ["Executioner's Calling", 'Llamado del Verdugo', 'Chempunk']),
         'anti-counter',
-        `Corta la regeneración y robo de vida de ${targetLabel} en cada pelea.`,
+        `Compra Llamado del Verdugo (800 oro) tras tu 1.º ítem y no lo termines hasta tener el inventario lleno.`,
       );
     }
   }
@@ -589,27 +591,27 @@ export function getTeamCounterBuild(
       { ids: ['6697', '3179'], terms: ['Hubris', 'Opportuniy'], reason: 'Snowball de daño físico explosivo.' },
     ],
     CRIT_MARKSMAN: [
-      { ids: ['3031', '6672'], terms: ['Infinity Edge', 'Kraken Slayer'], reason: 'Pico de daño principal para tiradores.' },
-      { ids: ['3046', '3087', '3085'], terms: ['Phantom Dancer', 'Statikk Shiv'], reason: 'Velocidad de ataque y movilidad para kiting.' },
-      { ids: ['3072', '3032'], terms: ['Bloodthirster', 'Yun Tal'], reason: 'Sustento y daño continuo en teamfights.' },
+      { ids: ['3031', '6672', '3095'], terms: ['Stormrazor', 'Infinity Edge', 'Kraken Slayer'], reason: 'Tu pico principal de daño y movilidad en ataques básicos.' },
+      { ids: ['3046', '3087', '3085'], terms: ['Phantom Dancer', 'Statikk Shiv'], reason: 'Velocidad de ataque y movilidad para mantener distancia segura.' },
+      { ids: ['3072', '3032'], terms: ['Bloodthirster', 'Yun Tal'], reason: 'Sustento y daño continuo en peleas largas.' },
     ],
     AP_MAGE: [
-      { ids: ['6655', '3089'], terms: ["Luden's Companion", 'Rabadon'], reason: 'Maná, aceleración y poder de habilidad base.' },
-      { ids: ['4645', '3116'], terms: ['Shadowflame', 'Rylai'], reason: 'Penetración mágica plana y presión de burst.' },
-      { ids: ['3089', '3135'], terms: ["Rabadon's Deathcap", 'Void Staff'], reason: 'Escalado masivo de daño mágico hacia late game.' },
+      { ids: ['6655', '3089'], terms: ['Actualizer', "Luden's Companion", 'Rabadon'], reason: 'Maná, aceleración y poder de habilidad para dominar la línea.' },
+      { ids: ['4645', '3116'], terms: ['Shadowflame', 'Rylai'], reason: 'Penetración mágica plana para borrar objetivos frágiles.' },
+      { ids: ['3089', '3135'], terms: ["Rabadon's Deathcap", 'Void Staff'], reason: 'Escalado masivo de daño mágico hacia el final de la partida.' },
     ],
     AP_ASSASSIN: [
-      { ids: ['3152', '4646'], terms: ['Hextech Rocketbelt', 'Stormsurge'], reason: 'Movilidad y burst inmediato para entrar al objetivo.' },
-      { ids: ['3100', '4645'], terms: ['Lich Bane', 'Shadowflame'], reason: 'Amplifica el combo de habilidades + básico.' },
+      { ids: ['3152', '4646'], terms: ['Hextech Rocketbelt', 'Stormsurge'], reason: 'Movilidad y daño explosivo para entrar al objetivo prioritario.' },
+      { ids: ['3100', '4645'], terms: ['Lich Bane', 'Shadowflame'], reason: 'Amplifica tu combo de habilidades + ataque básico.' },
       { ids: ['3089', '3135'], terms: ["Rabadon's Deathcap"], reason: 'Asegura eliminar al instante a objetivos prioritarios.' },
     ],
     TANK: [
       { ids: ['3068', '6662'], terms: ['Sunfire Aegis', 'Iceborn Gauntlet'], reason: 'Limpieza de oleadas y daño constante en cuerpo a cuerpo.' },
-      { ids: ['3084', '3083'], terms: ['Heartsteel', 'Warmog'], reason: 'Reserva masiva de vida para aguantar línea frontal.' },
-      { ids: ['3742', '6665'], terms: ["Dead Man's Plate", 'Jak\'Sho'], reason: 'Armadura, resistencia mágica y velocidad de mapa.' },
+      { ids: ['3084', '3083'], terms: ['Protoplasm Harness', 'Heartsteel', 'Warmog'], reason: 'Aguante masivo y salvavidas cuando bajas de vida en teamfight.' },
+      { ids: ['3742', '6665'], terms: ["Dead Man's Plate", "Jak'Sho"], reason: 'Armadura, resistencia mágica y velocidad por el mapa.' },
     ],
     ENCHANTER: [
-      { ids: ['3504', '6617'], terms: ['Ardent Censer', 'Moonstone Renewer'], reason: 'Potencia curaciones, escudos y DPS de tu aliado.' },
+      { ids: ['3504', '6617'], terms: ['Bandlepipes', 'Ardent Censer', 'Moonstone Renewer'], reason: 'Potencia a tu equipo con utilidad, curaciones o aura de ataque.' },
       { ids: ['3222', '3107'], terms: ['Redemption', 'Mikael'], reason: 'Utilidad grupal para salvar al equipo de iniciaciones.' },
       { ids: ['2065', '3011'], terms: ["Shurelya's Battlesong"], reason: 'Velocidad de movimiento para reposicionar al equipo.' },
     ],
@@ -707,7 +709,7 @@ export function getTeamCounterBuild(
     enemyPokes,
   );
 
-  // Step: First Recall Component
+  // Step: First Recall Component (NEVER trap the player into rushing anti-heal on 1st back!)
   const primaryEnemyIsAP =
     primaryEnemy.info.magic > primaryEnemy.info.attack || primaryEnemyTraits.includes('burstAP');
   let earlyComponent: ItemData | null = null;
@@ -715,35 +717,28 @@ export function getTeamCounterBuild(
   let earlyReasonEn = '';
   let earlyIsCounter = false;
 
-  if (primaryEnemyTraits.includes('heavyHeal')) {
-    earlyIsCounter = true;
-    if (myClass === 'TANK') {
-      earlyComponent = findItem(dataset, ['3076'], ['Bramble Vest', 'Chaleco de Zarzas'], 700);
-    } else if (myClass === 'AP_MAGE' || myClass === 'AP_ASSASSIN' || myClass === 'ENCHANTER') {
-      earlyComponent = findItem(dataset, ['3916'], ['Oblivion Orb', 'Orbe del Olvido'], 700);
-    } else {
-      earlyComponent = findItem(dataset, ['3123'], ["Executioner's Calling", 'Llamado del Verdugo'], 700);
-    }
-    earlyReasonEs = `Cómpralo en tu primer regreso para cortar la curación de ${primaryEnemy.nameEs}.`;
-    earlyReasonEn = `Buy on first recall to cut ${primaryEnemy.nameEn}'s healing.`;
-  } else if (primaryEnemyIsAP && (myClass === 'AD_BRUISER' || myClass === 'AD_ASSASSIN' || myClass === 'TANK')) {
+  if (primaryEnemyIsAP && (myClass === 'AD_BRUISER' || myClass === 'AD_ASSASSIN' || myClass === 'TANK')) {
     earlyIsCounter = true;
     earlyComponent = findItem(dataset, ['1033', '3155'], ['Null-Magic Mantle', 'Hexdrinker', 'Sorbechizos'], 400);
-    earlyReasonEs = `Resistencia mágica barata para anular el pico de nivel 6 de ${primaryEnemy.nameEs}.`;
-    earlyReasonEn = `Cheap magic resist to survive ${primaryEnemy.nameEn}'s level 6 spike.`;
+    earlyReasonEs = `Resistencia mágica barata para que ${primaryEnemy.nameEs} no te mate de un combo al nivel 6.`;
+    earlyReasonEn = `Cheap magic resist so ${primaryEnemy.nameEn} cannot one-shot you at level 6.`;
   } else if (!primaryEnemyIsAP && (myClass === 'AP_MAGE' || myClass === 'AP_ASSASSIN')) {
     earlyIsCounter = true;
     earlyComponent = findItem(dataset, ['3191', '1029'], ["Seeker's Armguard", 'Cloth Armor'], 300);
-    earlyReasonEs = `Armadura temprana para sobrevivir al daño físico de ${primaryEnemy.nameEs}.`;
-    earlyReasonEn = `Early armor to survive ${primaryEnemy.nameEn}'s physical damage.`;
+    earlyReasonEs = `Armadura temprana para aguantar el daño físico de ${primaryEnemy.nameEs} sin retrasar tu primer ítem.`;
+    earlyReasonEn = `Early armor to survive ${primaryEnemy.nameEn}'s physical damage without delaying your spike.`;
   } else if (myClass === 'AP_MAGE') {
     earlyComponent = findItem(dataset, ['3802'], ['Lost Chapter', 'Capítulo Perdido'], 900);
-    earlyReasonEs = 'Maná y aceleración para empujar la oleada y responder en línea.';
-    earlyReasonEn = 'Mana and haste to match waveclear in lane.';
+    earlyReasonEs = 'Prioriza tu pico de maná y daño; no malgastes oro en cortacuras en tu primer regreso.';
+    earlyReasonEn = 'Prioritize your mana and damage spike; do not waste gold on anti-heal on your 1st back.';
   } else if (myClass === 'AD_BRUISER') {
     earlyComponent = findItem(dataset, ['3057', '3044'], ['Sheen', 'Phage', 'Brillo'], 700);
-    earlyReasonEs = 'Componente de daño y vida para ganar intercambios cortos.';
-    earlyReasonEn = 'Core component for stronger short trades in lane.';
+    earlyReasonEs = 'Componente de daño y vida para ganar trades cortos y llegar rápido a tu 1.º ítem.';
+    earlyReasonEn = 'Core component for stronger short trades and a faster 1st item spike.';
+  } else if (myClass === 'CRIT_MARKSMAN') {
+    earlyComponent = findItem(dataset, ['1038', '6670', '1043'], ['B. F. Sword', 'Noonquiver', 'Recurve Bow'], 700);
+    earlyReasonEs = 'Daño puro para farmear y presionar; la curación rival se corta después del 1.º ítem.';
+    earlyReasonEn = 'Pure damage to farm and pressure; buy anti-heal only after your 1st core item.';
   }
 
   pushOrderStep(
@@ -779,22 +774,47 @@ export function getTeamCounterBuild(
     );
   }
 
-  // Step: 2nd Complete Item (Primary Anti-Counter!)
-  if (antiCounterItems[0]) {
+  // Step: Smart 800g Anti-Heal Component AFTER 1st Core (if team has heavy healing & non-ADC)
+  if (enemyIsHeavyHeal && myClass !== 'CRIT_MARKSMAN' && !(myClass === 'TANK' && !enemyIsCritOrAA)) {
+    const cheapAntiHeal =
+      myClass === 'TANK'
+        ? findItem(dataset, ['3076'], ['Bramble Vest', 'Chaleco de Zarzas'], 700)
+        : myClass === 'AP_MAGE' || myClass === 'AP_ASSASSIN' || myClass === 'ENCHANTER'
+          ? findItem(dataset, ['3916'], ['Oblivion Orb', 'Orbe del Olvido'], 700)
+          : findItem(dataset, ['3123'], ["Executioner's Calling", 'Llamado del Verdugo'], 700);
+
+    if (cheapAntiHeal) {
+      pushOrderStep(
+        'Cortacuras (800g)',
+        'Anti-Heal (800g)',
+        cheapAntiHeal,
+        'Cómpralo ahora después de tu 1.º ítem y quédate solo con este componente de 800 oro hasta el final.',
+        'Buy this 800g component after your 1st item and sit on it until full build.',
+        true,
+      );
+    }
+  }
+
+  // Step: 2nd Complete Item (Primary Anti-Counter or 2nd Core)
+  const nonAntiHealCounter = antiCounterItems.find(
+    (item) => !['3916', '3123', '3076', '3165', '6609'].includes(item.item.id),
+  ) ?? antiCounterItems[0];
+
+  if (nonAntiHealCounter && !orderedUsedIds.has(nonAntiHealCounter.item.id)) {
     pushOrderStep(
       '2.º Ítem',
       '2nd Item',
-      antiCounterItems[0].item,
-      antiCounterItems[0].reasonEs,
-      antiCounterItems[0].reasonEs,
+      nonAntiHealCounter.item,
+      nonAntiHealCounter.reasonEs,
+      nonAntiHealCounter.reasonEs,
       true,
     );
   }
 
   // Step: 3rd, 4th, 5th Complete Items (Remaining Core + Team Anti-Counter + Situational)
   const remainingPool = [
-    ...antiCounterItems.slice(1),
     ...coreItems.slice(1),
+    ...antiCounterItems,
     ...situationalItems,
   ];
   const stageLabelsEs = ['3.º Ítem', '4.º Ítem', '5.º Ítem'];
@@ -827,7 +847,7 @@ export function getTeamCounterBuild(
       ccCount,
     },
     patch: dataset.version,
-    matchupSummaryEs: `Con ${myChamp.nameEs} frente a ${targetLabel}, prioriza mitigar ${damageFocus}${enemyIsHeavyHeal ? ' y cortar su curación temprana' : ''}${enemyIsTanky ? ' mientras escalas penetración porcentual' : ''}.`,
+    matchupSummaryEs: `Con ${myChamp.nameEs} contra ${targetLabel}: arma tu 1.º ítem de daño primero y mitiga ${damageFocus}${enemyIsHeavyHeal ? '. Corta la curación con el componente de 800 oro tras tu primer ítem (no lo mejores hasta el final)' : ''}${enemyIsTanky ? ' y mete penetración porcentual contra su frontline' : ''}.`,
     threatTags,
     boots: bootsRec,
     antiCounterItems,
@@ -836,10 +856,10 @@ export function getTeamCounterBuild(
     orderedBuild,
     gameplanEs: {
       early: enemyIsHeavyHeal
-        ? 'No fuerces trades largos antes de tener componente de Heridas Graves; farmea seguro y castiga sus enfriamientos.'
-        : 'Respeta su pico de nivel 2-3 y compra tus botas defensivas en el primer o segundo regreso a base.',
-      mid: `Completa tu primer ítem core + ítem anti-counter antes de pelear objetivos (Dragón / Heraldo) contra ${primaryEnemy.nameEs} y su equipo.`,
-      late: 'Juega alrededor de tu rol en teamfight y guarda tu ítem defensivo/activa para neutralizar la mayor amenaza enemiga.',
+        ? 'No compres cortacuras en tu primer back: termina tu componente de daño y juega trades cortos hasta tener tu 1.º ítem.'
+        : 'Respeta su pico de nivel 2–3 y compra tus botas defensivas en el primer o segundo regreso a base.',
+      mid: `Con tu 1.º ítem + botas (y componente de 800g si se curan mucho), pelea Dragón/Heraldo alrededor de la mayor amenaza de ${primaryEnemy.nameEs} y su equipo.`,
+      late: 'Si el carry enemigo te borra antes de que hagas daño, prioriza tu ítem defensivo (Zhonya / Ángel Guardián / Fauces) antes que más daño puro: un campeón muerto hace 0 de daño.',
     },
   };
 }
