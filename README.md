@@ -4,12 +4,12 @@ Aplicación responsive para consultar counters de campeones y obtener una build 
 
 ## Funcionalidades
 
-- Datos oficiales de campeones e ítems desde Riot Data Dragon.
-- Caché local por parche para reducir llamadas y carga rápida.
-- Filtros por línea para recomendaciones pre-partida.
-- Botas, contra-ítems, core y objetos situacionales.
-- Detección opcional mediante el Live Client Data API.
-- Búsqueda accesible por teclado y navegación móvil.
+- Datos de campeones e ítems desde Riot Data Dragon.
+- Estadísticas de counters, builds y ranking de OP.GG cuando el proxy está disponible; fallback local identificado como heurístico.
+- Caché local por parche y modo offline con datos previamente descargados.
+- Filtros por línea, builds por posición y composición enemiga.
+- Guías de jungla con rutas y conocimiento limitados al parche que tiene evidencia.
+- Interfaz en español/inglés, temas claro/oscuro y navegación responsive.
 
 ## Desarrollo
 
@@ -25,10 +25,6 @@ npm run build
 npm run lint
 npm test
 ```
-
-## Detección local
-
-La detección intenta leer `https://127.0.0.1:2999/liveclientdata/allgamedata`. Puede ser necesario confiar en el certificado local de Riot y el cliente de League debe tener una partida activa.
 
 ## Nota
 

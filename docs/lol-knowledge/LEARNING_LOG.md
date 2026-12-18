@@ -45,4 +45,13 @@ Append a short entry here whenever a user prompt produces reusable LoL knowledge
 - **Coordinates supplied by the user (approximate pixels on 1280 × 1103):** Blue side — Blue (450,450), Gromp (585,300), Wolves (550,500), Raptors (650,640), Red (520,750), Krugs (410,570). Red side — Blue (850,520), Gromp (1025,450), Wolves (900,400), Raptors (760,320), Red (950,600), Krugs (1010,700).
 - **Confidence:** User-supplied estimate, not an official game map coordinate. The assistant could not visually inspect the image in this model, so the values were taken directly from the user rather than inferred.
 - **Rule:** Keep positions per camp and per side, never per route step. Do not replace explicit per-side anchors with diagonal reflection unless the map is proven symmetric.
-- **Remaining validation:** Confirm each anchor against an authoritative current map at desktop/mobile sizes; the supplied coordinates are explicitly approximate.
+
+
+## 2026-12-18 — Consolidate product presentation and evidence labels
+
+- **Prompt / correction:** Improve the application as a complete product, not only as a color refresh; make matchup advice, source freshness, and UI state clearer.
+- **Product rule:** A broad champion archetype is not evidence of an isolated jungle duel result. Keep unreviewed pairings uncertain, reserve conditional claims for sourced interactions, and scope static route samples to their documented patch.
+- **Change:** The jungle route sample is gated to Data Dragon 16.24.x; non-reviewed duel verdicts no longer infer an edge from archetype. AD/AP percentages are labeled as a heuristic index rather than measured team damage.
+- **Documentation correction:** Removed the obsolete README claim that the app detects the live League client; this build has no Live Client Data API integration.
+- **UI system:** Consolidated the visual tokens into a restrained deep-teal / warm-gold palette, reduced animated backdrop effects, established a consistent card and control system, and added a source/limitations footer.
+- **Files / tests:** Added regression tests for evidence boundaries and patch gating; corrected a build test that incorrectly required five items from a sparse synthetic fixture.

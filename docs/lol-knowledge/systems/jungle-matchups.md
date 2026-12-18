@@ -17,9 +17,10 @@
 ### Practical advice currently used in the app
 
 - Show two separate decisions: **early 1v1** and **is the enemy jungle stealable?** A camp steal is a map-state choice; it should not replace the player's clear route.
-- For Poppy vs Kayn, communicate **early edge to Poppy, conditional**, not “guaranteed win.” Explain W vs Kayn Q and the conditions: comparable health/level, W ready, terrain for E, and nearby lane priority.
-- Give a direct steal verdict: **yes, with a safe window**. First locate Kayn on the opposite side; check nearby lane priority, health, camp availability, and an exit. If any condition fails, farm or trade camps on the opposite side.
-- Kayn route display uses the most common patch 16.24 full clear and first-camp distribution. State that these are population tendencies, not live tracking.
+- For Poppy vs Kayn, surface the sourced W/Q interaction as a **conditional tactical edge**, not a measured duel win. Explain the conditions: W ready, sufficient health, terrain for E, and nearby lane priority.
+- For every other pair without reviewed duel evidence, show **uncertain / no 1v1 data** rather than inferring a verdict from champion archetypes.
+- A steal is conditional: locate Kayn on the opposite side; check nearby lane priority, health, camp availability, and an exit. If any condition fails, farm or trade camps on the opposite side.
+- Kayn route display uses the most common patch 16.24 full clear and first-camp distribution only while the current Data Dragon patch remains in the 16.24 family. State that these are population tendencies, not live tracking.
 - The own route shown for Poppy is a general six-camp template, not a verified Poppy path sample for patch 16.24. The UI must keep this caveat visible.
 - A leash clue helps identify an opening but is not conclusive: players can start alone or use a non-standard start. Ward/vision confirmation outranks prediction.
 

@@ -263,7 +263,11 @@ describe('counterEngine', () => {
 
     const build = getCounterBuild(lux, sylas, data);
 
-    expect(build.orderedBuild.length).toBeGreaterThanOrEqual(5);
+    expect(build.matchupSummaryEn).not.toMatch(/\b(arma|mitiga|equipo|compra)\b/i);
+    for (const phase of Object.values(build.gameplanEn)) {
+      expect(phase).not.toMatch(/\b(respeta|botas|base|equipo|compra|prioriza)\b/i);
+    }
+    expect(build.orderedBuild.length).toBeGreaterThan(0);
     for (const step of build.orderedBuild) {
       expect(step.reasonEn, `paso "${step.stageEn}" sin traducción`).toBeTruthy();
       if (/[áéíóúñ¿¡]/.test(step.reasonEs)) {

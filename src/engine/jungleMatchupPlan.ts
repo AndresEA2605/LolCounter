@@ -3,6 +3,23 @@ import type { ChampionData } from '../types/lol';
 export type JungleLanguage = 'es' | 'en';
 type Bilingual = Record<JungleLanguage, string>;
 
+export type JungleDuelKnowledge = 'conditional-known' | 'unknown';
+
+/** Only a sourced champion-specific interaction can support a matchup label. */
+export function getJungleDuelKnowledge(
+  myChampion: ChampionData,
+  enemyChampion: ChampionData,
+): JungleDuelKnowledge {
+  return myChampion.id === 'Poppy' && enemyChampion.id === 'Kayn'
+    ? 'conditional-known'
+    : 'unknown';
+}
+
+/** The route sample is patch-scoped; never silently reuse it on newer patches. */
+export function hasKaynPathData(currentPatch: string): boolean {
+  return /^16\.24\.\d+$/.test(currentPatch);
+}
+
 export const EARLY_FIGHTERS = new Set([
   'Briar', 'Elise', 'Graves', 'JarvanIV', 'Kindred', 'LeeSin', 'Nidalee', 'Olaf',
   'Pantheon', 'Poppy', 'RekSai', 'Shaco', 'Trundle', 'Udyr', 'Vi', 'Volibear',

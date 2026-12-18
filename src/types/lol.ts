@@ -122,6 +122,7 @@ export interface CounterBuildResult {
   };
   patch: string;
   matchupSummaryEs: string;
+  matchupSummaryEn: string;
   threatTags: string[];
   boots: BuildItemRecommendation | null;
   antiCounterItems: BuildItemRecommendation[];
@@ -129,6 +130,11 @@ export interface CounterBuildResult {
   situationalItems: BuildItemRecommendation[];
   orderedBuild: OrderedBuildStep[];
   gameplanEs: {
+    early: string;
+    mid: string;
+    late: string;
+  };
+  gameplanEn: {
     early: string;
     mid: string;
     late: string;

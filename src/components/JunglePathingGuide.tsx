@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { AlertTriangle, Compass, Eye, Swords } from 'lucide-react';
 import type { ChampionData } from '../types/lol';
-import { EARLY_FIGHTERS, FARMING_JUNGLERS } from '../engine/jungleMatchupPlan';
+import { getJungleDuelKnowledge, hasKaynPathData } from '../engine/jungleMatchupPlan';
 
 interface JunglePathingGuideProps {
   myChampion: ChampionData;
   enemyJungler: ChampionData;
+  currentPatch: string;
   lang: 'es' | 'en';
 }
 
@@ -63,14 +64,14 @@ const CAMP_ANCHORS: Record<MapSide, Record<CampId, [number, number]>> = {
   },
 };
 
-export function JunglePathingGuide({ myChampion, enemyJungler, lang }: JunglePathingGuideProps) {
+export function JunglePathingGuide({ myChampion, enemyJungler, currentPatch, lang }: JunglePathingGuideProps) {
   const [mapView, setMapView] = useState<MapView>('mine');
   const [side, setSide] = useState<MapSide>('blue');
   const isEn = lang === 'en';
-  const poppyVsKayn = myChampion.id === 'Poppy' && enemyJungler.id === 'Kayn';
-  const earlyAdvantage = poppyVsKayn || (EARLY_FIGHTERS.has(myChampion.id) && FARMING_JUNGLERS.has(enemyJungler.id));
-  const earlyDisadvantage = EARLY_FIGHTERS.has(enemyJungler.id) && FARMING_JUNGLERS.has(myChampion.id);
-  const hasPatchPathSample = enemyJungler.id === 'Kayn';
+  const poppyVsKayn = getJungleDuelKnowledge(myChampion, enemyJungler) === 'conditional-known';
+
+
+  const hasPatchPathSample = enemyJungler.id === 'Kayn' && hasKaynPathData(currentPatch);
   const route = mapView === 'mine'
     ? ['red', 'krugs', 'raptors', 'wolves', 'blue', 'gromp'] as const
     : hasPatchPathSample
@@ -81,17 +82,11 @@ export function JunglePathingGuide({ myChampion, enemyJungler, lang }: JunglePat
   const campPoints = route.map((camp) => CAMP_ANCHORS[displaySide][camp]);
   const routePath = campPoints.map(([x, y], index) => `${index === 0 ? 'M' : 'L'} ${x} ${y}`).join(' ');
   const duelVerdict = poppyVsKayn
-    ? { es: 'VENTAJA TEMPRANA PARA POPPY, CONDICIONAL', en: 'EARLY EDGE TO POPPY, CONDITIONAL' }
-    : earlyAdvantage
-      ? { es: 'VENTAJA PROBABLE POR ARQUETIPO', en: 'LIKELY ARCHETYPE EDGE' }
-      : earlyDisadvantage
-        ? { es: 'NO BUSQUES EL 1v1 TEMPRANO', en: 'AVOID THE EARLY 1v1' }
-        : { es: 'DUELO INCIERTO · SIN DATOS 1v1', en: 'UNCERTAIN DUEL · NO 1v1 DATA' };
-  const stealVerdict = poppyVsKayn || earlyAdvantage
-    ? { es: 'SÍ, PERO SOLO CON VENTANA SEGURA', en: 'YES, BUT ONLY WITH A SAFE WINDOW' }
-    : earlyDisadvantage
-      ? { es: 'NO RECOMENDABLE AL INICIO', en: 'NOT RECOMMENDED EARLY' }
-      : { es: 'NO A CIEGAS · ESPERA INFORMACIÓN', en: 'NOT BLINDLY · GET INFORMATION FIRST' };
+    ? { es: 'INTERACCIÓN ÚTIL, VENTAJA CONDICIONAL', en: 'USEFUL INTERACTION, CONDITIONAL EDGE' }
+    : { es: 'DUELO INCIERTO · SIN DATOS 1v1', en: 'UNCERTAIN DUEL · NO 1v1 DATA' };
+  const stealVerdict = poppyVsKayn
+    ? { es: 'SOLO CON VENTANA SEGURA', en: 'ONLY WITH A SAFE WINDOW' }
+    : { es: 'CONDICIONAL · NO INVADIR A CIEGAS', en: 'CONDITIONAL · DO NOT BLIND INVADE' };
 
   return (
     <section className="surface-card" style={{ padding: 20 }} aria-labelledby="jungle-pathing-title">
@@ -99,7 +94,7 @@ export function JunglePathingGuide({ myChampion, enemyJungler, lang }: JunglePat
         <div className="pastel-badge pastel-mint" style={{ width: 36, height: 36, borderRadius: 11 }}><Compass size={18} /></div>
         <div>
           <h3 id="jungle-pathing-title" style={{ margin: 0, fontSize: '1rem', fontWeight: 850, color: 'var(--ink-primary)' }}>
-            {isEn ? 'Jungle matchup plan' : 'Plan del matchup de jungla'}: {myChampion.nameEs} vs {enemyJungler.nameEs}
+            {isEn ? 'Jungle matchup plan' : 'Plan del matchup de jungla'}: {isEn ? myChampion.nameEn : myChampion.nameEs} vs {isEn ? enemyJungler.nameEn : enemyJungler.nameEs}
           </h3>
           <div style={{ fontSize: '0.76rem', color: 'var(--ink-secondary)' }}>
             {isEn ? 'Duel, invade decision and likely route' : 'Duelo, decisión de invasión y ruta probable'}
@@ -110,7 +105,7 @@ export function JunglePathingGuide({ myChampion, enemyJungler, lang }: JunglePat
       <div className="grid-items" style={{ marginBottom: 14 }}>
         <div className="soft-tile" style={{ padding: 13 }}>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: '0.75rem', fontWeight: 850, color: 'var(--ink-secondary)' }}><Swords size={16} />{isEn ? 'EARLY 1v1' : 'DUELO TEMPRANO'}</div>
-          <strong style={{ display: 'block', marginTop: 6, color: poppyVsKayn ? 'var(--accent-mint)' : earlyDisadvantage ? 'var(--accent-amber)' : 'var(--ink-primary)', fontSize: '0.84rem' }}>{isEn ? duelVerdict.en : duelVerdict.es}</strong>
+          <strong style={{ display: 'block', marginTop: 6, color: poppyVsKayn ? 'var(--accent-mint)' : 'var(--accent-amber)', fontSize: '0.84rem' }}>{isEn ? duelVerdict.en : duelVerdict.es}</strong>
           <p style={{ margin: '5px 0 0', fontSize: '0.76rem', lineHeight: 1.45, color: 'var(--ink-secondary)' }}>
             {poppyVsKayn
               ? (isEn ? "W stops Kayn's Q. Fight only with W ready, enough health and nearby lane priority." : 'La W corta la Q de Kayn. Pelea solo con W disponible, vida suficiente y prioridad cercana.')
@@ -120,7 +115,7 @@ export function JunglePathingGuide({ myChampion, enemyJungler, lang }: JunglePat
         </div>
         <div className="soft-tile" style={{ padding: 13 }}>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: '0.75rem', fontWeight: 850, color: 'var(--ink-secondary)' }}><Eye size={16} />{isEn ? 'IS THEIR JUNGLE STEALABLE?' : '¿SE PUEDE ROBAR SU JUNGLA?'}</div>
-          <strong style={{ display: 'block', marginTop: 6, color: earlyDisadvantage ? 'var(--accent-amber)' : 'var(--accent-mint)', fontSize: '0.84rem' }}>{isEn ? stealVerdict.en : stealVerdict.es}</strong>
+          <strong style={{ display: 'block', marginTop: 6, color: 'var(--accent-amber)', fontSize: '0.84rem' }}>{isEn ? stealVerdict.en : stealVerdict.es}</strong>
           <p style={{ margin: '5px 0 0', fontSize: '0.76rem', lineHeight: 1.45, color: 'var(--ink-secondary)' }}>
             {isEn ? 'Steal if you see them opposite, have lane priority and a safe exit; otherwise take your opposite camps.' : 'Roba si lo ves al otro lado, tienes prioridad y salida segura; si no, toma tus campamentos opuestos.'}
           </p>
@@ -138,14 +133,14 @@ export function JunglePathingGuide({ myChampion, enemyJungler, lang }: JunglePat
         </div>
       </div>
 
-      <div style={{ position: 'relative', overflow: 'hidden', border: '1px solid var(--border-subtle)', borderRadius: 14, background: '#101820', aspectRatio: `${MAP_WIDTH} / ${MAP_HEIGHT}` }}>
+      <div style={{ position: 'relative', overflow: 'hidden', border: '1px solid var(--border-subtle)', borderRadius: 14, background: 'var(--bg-soft)', aspectRatio: `${MAP_WIDTH} / ${MAP_HEIGHT}` }}>
         <img src="/summoners-rift-pathing.webp" alt={isEn ? "Summoner's Rift map" : 'Mapa de la Grieta del Invocador'} style={{ display: 'block', width: '100%', height: '100%', objectFit: 'cover' }} />
         {campPoints.length > 0 ? (
           <svg viewBox={`0 0 ${MAP_WIDTH} ${MAP_HEIGHT}`} role="img" aria-label={isEn ? `${mapView === 'mine' ? 'Recommended' : 'Likely enemy'} jungle route` : `Ruta ${mapView === 'mine' ? 'recomendada' : 'probable del rival'}`} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}>
-            <path d={routePath} fill="none" stroke={mapView === 'mine' ? '#42efaa' : '#ffc45c'} strokeWidth="12" strokeLinecap="round" strokeLinejoin="round" strokeDasharray={mapView === 'enemy' ? '20 13' : undefined} opacity="0.96" />
+            <path d={routePath} fill="none" stroke={mapView === 'mine' ? 'var(--accent-mint)' : 'var(--accent-violet)'} strokeWidth="12" strokeLinecap="round" strokeLinejoin="round" strokeDasharray={mapView === 'enemy' ? '20 13' : undefined} opacity="0.96" />
             {campPoints.map(([x, y], index) => (
               <g key={`${x}-${y}-${index}`}>
-                <circle cx={x} cy={y} r="18" fill="#151927" stroke={mapView === 'mine' ? '#42efaa' : '#ffc45c'} strokeWidth="6" />
+                <circle cx={x} cy={y} r="18" fill="#151927" stroke={mapView === 'mine' ? 'var(--accent-mint)' : 'var(--accent-violet)'} strokeWidth="6" />
                 <text x={x} y={y + 6} textAnchor="middle" fill="#fff" fontSize="18" fontWeight="900">{index + 1}</text>
               </g>
             ))}

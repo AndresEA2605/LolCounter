@@ -926,7 +926,7 @@ export function InGameBuildPanel({
             </div>
 
             {/* AD / AP Team Damage Split Bar */}
-            <div className="soft-tile" style={{ padding: '10px 12px', marginBottom: 12 }}>
+            <div className="soft-tile" style={{ padding: '10px 12px', marginBottom: 12 }} title={lang === 'en' ? 'Heuristic index based on champion ratings and archetypes; not a measured damage share.' : 'Índice heurístico basado en valoraciones y arquetipos; no es una proporción de daño medida.'}>
               <div
                 style={{
                   display: 'flex',
@@ -936,11 +936,11 @@ export function InGameBuildPanel({
                   marginBottom: 6,
                 }}
               >
-                <span style={{ color: '#f59e0b' }}>
-                  {lang === 'en' ? 'Physical (AD)' : 'Daño Físico (AD)'} · {teamAnalysis.teamDamageProfile.adPct}%
+                <span style={{ color: 'var(--accent-amber)' }}>
+                  {lang === 'en' ? 'Physical tendency (AD)' : 'Tendencia física (AD)'} · {teamAnalysis.teamDamageProfile.adPct}%
                 </span>
-                <span style={{ color: '#6d5dfb' }}>
-                  {teamAnalysis.teamDamageProfile.apPct}% · {lang === 'en' ? 'Magic (AP)' : 'Daño Mágico (AP)'}
+                <span style={{ color: 'var(--accent-mint)' }}>
+                  {teamAnalysis.teamDamageProfile.apPct}% · {lang === 'en' ? 'Magic tendency (AP)' : 'Tendencia mágica (AP)'}
                 </span>
               </div>
               <div
@@ -948,7 +948,7 @@ export function InGameBuildPanel({
                   width: '100%',
                   height: 8,
                   borderRadius: 999,
-                  background: '#6d5dfb',
+                  background: 'var(--accent-mint)',
                   overflow: 'hidden',
                   display: 'flex',
                 }}
@@ -957,7 +957,7 @@ export function InGameBuildPanel({
                   style={{
                     width: `${teamAnalysis.teamDamageProfile.adPct}%`,
                     height: '100%',
-                    background: '#f59e0b',
+                    background: 'var(--accent-amber)',
                     transition: 'width 0.3s ease',
                   }}
                 />
@@ -966,7 +966,7 @@ export function InGameBuildPanel({
 
             {myChampion && build ? (
               <p style={{ margin: 0, fontSize: '0.92rem', color: 'var(--ink-primary)', fontWeight: 500 }}>
-                {localizeText(build.matchupSummaryEs, lang)}
+                {lang === 'en' ? build.matchupSummaryEn : build.matchupSummaryEs}
               </p>
             ) : (
               <div
@@ -1344,6 +1344,7 @@ export function InGameBuildPanel({
             <JunglePathingGuide
               myChampion={myChampion}
               enemyJungler={enemyTeam[0]}
+              currentPatch={dataset.version}
               lang={lang}
             />
           )}
@@ -1372,7 +1373,7 @@ export function InGameBuildPanel({
                   </div>
                 </div>
                 <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--ink-secondary)', fontWeight: 500 }}>
-                  {jungleGamePlan?.early ?? localizeText(build.gameplanEs.early, lang)}
+                  {jungleGamePlan?.early ?? (lang === 'en' ? build.gameplanEn.early : build.gameplanEs.early)}
                 </p>
               </div>
 
@@ -1386,7 +1387,7 @@ export function InGameBuildPanel({
                   </div>
                 </div>
                 <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--ink-secondary)', fontWeight: 500 }}>
-                  {jungleGamePlan?.mid ?? localizeText(build.gameplanEs.mid, lang)}
+                  {jungleGamePlan?.mid ?? (lang === 'en' ? build.gameplanEn.mid : build.gameplanEs.mid)}
                 </p>
               </div>
             </div>
@@ -1401,7 +1402,7 @@ export function InGameBuildPanel({
                 </div>
               </div>
               <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--ink-secondary)', fontWeight: 500 }}>
-                {jungleGamePlan?.late ?? localizeText(build.gameplanEs.late, lang)}
+                {jungleGamePlan?.late ?? (lang === 'en' ? build.gameplanEn.late : build.gameplanEs.late)}
               </p>
             </div>
           </section>

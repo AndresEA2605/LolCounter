@@ -976,6 +976,11 @@ export function getTeamCounterBuild(
       : teamIsHeavyAD
         ? `su presión física (${adPct}% AD)`
         : `su daño mixto (${adPct}% AD / ${apPct}% AP)`;
+  const damageFocusEn = teamIsHeavyAP
+    ? `the estimated magic-damage tendency (${apPct}% AP)`
+    : teamIsHeavyAD
+      ? `the estimated physical-damage tendency (${adPct}% AD)`
+      : `the mixed estimated profile (${adPct}% AD / ${apPct}% AP)`;
 
   // 5. Literal step-by-step purchase order for this matchup
   const orderedBuild: OrderedBuildStep[] = [];
@@ -1199,6 +1204,7 @@ export function getTeamCounterBuild(
     },
     patch: dataset.version,
     matchupSummaryEs: `Con ${myChamp.nameEs} contra ${targetLabel}: arma tu 1.º ítem de daño primero y mitiga ${damageFocus}${enemyIsHeavyHeal ? '. Corta la curación con el componente de 800 oro tras tu primer ítem (no lo mejores hasta el final)' : ''}${enemyIsTanky ? ' y mete penetración porcentual contra su frontline' : ''}.`,
+    matchupSummaryEn: `Against ${targetLabelEn} with ${myChamp.nameEn}, finish your first damage item before addressing ${damageFocusEn}${enemyIsHeavyHeal ? '. Add an 800-gold anti-heal component after your first item; hold off on upgrading it' : ''}${enemyIsTanky ? ' and consider percentage penetration against the frontline' : ''}.`,
     threatTags,
     boots: bootsRec,
     antiCounterItems,
@@ -1213,6 +1219,15 @@ export function getTeamCounterBuild(
         : 'Respeta su pico de nivel 2–3 y compra tus botas defensivas en el primer o segundo regreso a base.',
       mid: `Con tu 1.º ítem + botas (y componente de 800g si se curan mucho), pelea Dragón/Heraldo alrededor de la mayor amenaza de ${primaryEnemy.nameEs} y su equipo.`,
       late: 'Si el carry enemigo te borra antes de que hagas daño, prioriza tu ítem defensivo (Zhonya / Ángel Guardián / Fauces) antes que más daño puro: un campeón muerto hace 0 de daño.',
+    },
+    gameplanEn: {
+      early: lane === 'JUNGLE'
+        ? 'Choose a safe clear, track the enemy jungler’s start, and time ganks with lanes that can move first.'
+        : enemyIsHeavyHeal
+          ? 'Do not rush anti-heal on your first recall. Finish your damage component and take short trades until your first completed item.'
+          : 'Respect their level 2–3 power spike; consider defensive boots on your first or second recall.',
+      mid: `With your first item and boots${enemyIsHeavyHeal ? ' (plus an 800-gold anti-heal component if healing is a major problem)' : ''}, contest Dragon or Rift Herald around ${primaryEnemy.nameEn} and the enemy team’s main threat.`,
+      late: 'If an enemy carry removes you before you can deal damage, prioritize a defensive item (Zhonya’s, Guardian Angel, or Maw) over more raw damage. A dead champion deals no damage.',
     },
   };
 }

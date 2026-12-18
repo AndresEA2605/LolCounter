@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, CloudOff, HelpCircle, Menu, Moon, RefreshCw, Shield, SlidersHorizontal, Sparkles, Sun, Swords, Wrench, X } from 'lucide-react';
 import { CounterListPanel } from './components/CounterListPanel';
-import { DynamicSplashBackground } from './components/DynamicSplashBackground';
 import { InGameBuildPanel } from './components/InGameBuildPanel';
 import { formatRelativeTime, getUiText, type Lang } from './i18n/translations';
 import { usePatchDataset } from './hooks/usePatchDataset';
@@ -25,7 +24,7 @@ function getInitialTheme(): ThemeMode {
   if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches) {
     return 'dark';
   }
-  return 'light';
+  return 'dark';
 }
 
 function getInitialLang(): Lang {
@@ -93,11 +92,12 @@ export function App() {
     }
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
-      metaTheme.setAttribute('content', theme === 'dark' ? '#0c0d16' : '#f2f3f9');
+      metaTheme.setAttribute('content', theme === 'dark' ? '#0c151a' : '#edf2f3');
     }
   }, [theme]);
 
   useEffect(() => {
+    document.documentElement.lang = lang;
     try {
       localStorage.setItem(LANG_STORAGE_KEY, lang);
     } catch {
@@ -166,15 +166,8 @@ export function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const activeSplashId =
-    activeTab === 'build'
-      ? (myChampion?.id ?? enemyTeam[0]?.id ?? 'Yasuo')
-      : (enemyChampion?.id ?? 'Aatrox');
-
   return (
     <>
-      <DynamicSplashBackground championId={activeSplashId} />
-
       <div className="app-shell">
       {/* Clean Top Bar */}
       <header className="app-header">
@@ -572,6 +565,14 @@ export function App() {
             setEnemyChampion(clean[0] ?? null);
           }}
         />
+      )}
+
+      {dataset && (
+        <footer className="app-footer">
+          <span>{lang === 'en' ? `Champion and item data · Riot Data Dragon · patch ${dataset.version}` : `Datos de campeones e ítems · Riot Data Dragon · parche ${dataset.version}`}</span>
+          <span>{lang === 'en' ? 'Matchup guidance is a reference, not a win-rate guarantee.' : 'Las recomendaciones orientan; no garantizan el resultado de la partida.'}</span>
+          <a href="https://www.op.gg/" target="_blank" rel="noreferrer">OP.GG ↗</a>
+        </footer>
       )}
 
       {/* Mobile Navigation Drawer */}

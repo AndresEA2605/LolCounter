@@ -4,7 +4,7 @@ Prioritized by risk of giving a novice confidently wrong advice.
 
 ## P0 — Make matchup guidance safe and useful
 
-- Replace broad `EARLY_FIGHTERS` vs `FARMING_JUNGLERS` duel verdicts with explicit reviewed matchup pairs or “no reliable duel evidence.” An archetype edge must not masquerade as a measured matchup result.
+- [x] Replace broad `EARLY_FIGHTERS` vs `FARMING_JUNGLERS` duel verdicts with a reviewed pair rule or “no reliable duel evidence.” The UI now keeps non-reviewed pairs uncertain; archetypes no longer imply a measured result.
 - Build a source-backed jungle-path data set for common jungle champions, with patch, region, rank, queue, sample size, first-camp distribution, and top route sequences. Preserve an explicit “insufficient data” state.
 - Recheck all six path-map camp anchors on the new 1280 × 1103 map against an authoritative current map at desktop/mobile sizes and both sides. The current per-side anchors came from the user's approximate visual estimate; they are not official coordinates and still need independent confirmation. Do not replace them with a diagonal reflection unless map symmetry is proven.
 - Make the plan respond to player-selected first camp/side, intended end lane, and enemy start observed through an optional manual input. Without live data, label predictions as priors.

@@ -1,11 +1,11 @@
 {
   "name": "LoL Counter — ¿Cuál es el counter?",
   "short_name": "LoL Counter",
-  "description": "Encuentra counters y counter builds de League of Legends sincronizados con el último parche oficial.",
+  "description": "Consulta counters, builds y matchups de League of Legends con datos por parche y fuentes visibles.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#090E17",
-  "theme_color": "#090E17",
+  "background_color": "#0c151a",
+  "theme_color": "#0c151a",
   "icons": [
     {
       "src": "/favicon.svg",
