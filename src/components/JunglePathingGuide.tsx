@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AlertTriangle, Check, Compass, Eye, Swords } from 'lucide-react';
+import { AlertTriangle, Compass, Eye, Swords } from 'lucide-react';
 import type { ChampionData } from '../types/lol';
 import { EARLY_FIGHTERS, FARMING_JUNGLERS, getJungleMatchupGamePlan } from '../engine/jungleMatchupPlan';
 
@@ -38,12 +38,12 @@ const CAMP_LABELS: Record<(typeof KAYN_PATCH_PATH.commonRoute)[number], Bilingua
 
 // Camp centres aligned to the visible clearings in the supplied map artwork.
 const BLUE_SIDE_CAMPS: Record<(typeof KAYN_PATCH_PATH.commonRoute)[number], [number, number]> = {
-  blue: [600, 450],
+  blue: [500, 600],
   gromp: [460, 500],
-  wolves: [600, 620],
-  raptors: [760, 730],
-  red: [940, 800],
-  krugs: [850, 960],
+  wolves: [620, 680],
+  raptors: [875, 715],
+  red: [945, 840],
+  krugs: [735, 805],
 };
 
 export function JunglePathingGuide({ myChampion, enemyJungler, lang }: JunglePathingGuideProps) {
@@ -100,8 +100,8 @@ export function JunglePathingGuide({ myChampion, enemyJungler, lang }: JunglePat
           <strong style={{ display: 'block', marginTop: 6, color: poppyVsKayn ? 'var(--accent-mint)' : earlyDisadvantage ? 'var(--accent-amber)' : 'var(--ink-primary)', fontSize: '0.84rem' }}>{isEn ? duelVerdict.en : duelVerdict.es}</strong>
           <p style={{ margin: '5px 0 0', fontSize: '0.76rem', lineHeight: 1.45, color: 'var(--ink-secondary)' }}>
             {poppyVsKayn
-              ? (isEn ? "Poppy's W can stop Kayn's Q dash. This is a kit interaction, not a guaranteed duel result: health, level, cooldowns and nearby lane priority still decide it." : 'La W de Poppy puede detener el desplazamiento de la Q de Kayn. Es una interacción de habilidades, no una victoria segura: vida, nivel, enfriamientos y prioridad cercana siguen decidiendo el duelo.')
-              : (isEn ? 'This is a champion-archetype estimate, not measured 1v1 data. Check health, level and nearby lane priority before committing.' : 'Esto es una estimación por arquetipo, no una estadística de duelos 1v1. Comprueba vida, nivel y prioridad de las líneas cercanas antes de entrar.')}
+              ? (isEn ? "W stops Kayn's Q. Fight only with W ready, enough health and nearby lane priority." : 'La W corta la Q de Kayn. Pelea solo con W disponible, vida suficiente y prioridad cercana.')
+              : (isEn ? 'Archetype estimate, not measured 1v1 data. Check health and lane priority.' : 'Estimación por arquetipo, no dato 1v1. Revisa vida y prioridad de líneas.')}
           </p>
           {poppyVsKayn && <a href={POPPY_KAYN_SOURCE} target="_blank" rel="noreferrer" style={{ display: 'inline-block', marginTop: 5, fontSize: '0.72rem', color: 'var(--accent-violet)' }}>{isEn ? 'OP.GG: Poppy W interrupts Kayn Q' : 'OP.GG: la W de Poppy interrumpe la Q de Kayn'}</a>}
         </div>
@@ -109,7 +109,7 @@ export function JunglePathingGuide({ myChampion, enemyJungler, lang }: JunglePat
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: '0.75rem', fontWeight: 850, color: 'var(--ink-secondary)' }}><Eye size={16} />{isEn ? 'IS THEIR JUNGLE STEALABLE?' : '¿SE PUEDE ROBAR SU JUNGLA?'}</div>
           <strong style={{ display: 'block', marginTop: 6, color: earlyDisadvantage ? 'var(--accent-amber)' : 'var(--accent-mint)', fontSize: '0.84rem' }}>{isEn ? stealVerdict.en : stealVerdict.es}</strong>
           <p style={{ margin: '5px 0 0', fontSize: '0.76rem', lineHeight: 1.45, color: 'var(--ink-secondary)' }}>
-            {isEn ? 'Go only after you see the enemy jungler on the opposite side, can enter and leave safely, and nearby allies can move first. If not, trade your opposite-side camps.' : 'Entra solo cuando veas al jungla rival al otro lado, tengas entrada y salida seguras y tus aliados cercanos puedan moverse primero. Si no, intercambia por tus campamentos del lado opuesto.'}
+            {isEn ? 'Steal if you see them opposite, have lane priority and a safe exit; otherwise take your opposite camps.' : 'Roba si lo ves al otro lado, tienes prioridad y salida segura; si no, toma tus campamentos opuestos.'}
           </p>
         </div>
       </div>
@@ -173,15 +173,13 @@ export function JunglePathingGuide({ myChampion, enemyJungler, lang }: JunglePat
         </div>
       ) : null}
 
-      <div style={{ display: 'grid', gap: 8, marginTop: 14 }}>
-        <strong style={{ fontSize: '0.9rem', color: 'var(--ink-primary)' }}>{isEn ? 'Game plan, based on this matchup' : 'Plan de partida según este matchup'}</strong>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 8, marginTop: 12 }}>
         {[
-          { title: isEn ? '1 · Before camps spawn' : '1 · Antes de aparecer los campamentos', text: gamePlan.early, icon: <Eye size={16} /> },
-          { title: isEn ? '2 · First route and tracking' : '2 · Primera ruta y seguimiento', text: gamePlan.mid, icon: <Compass size={16} /> },
-          { title: isEn ? '3 · Fight or leave' : '3 · Pelear o retirarte', text: poppyVsKayn
-            ? (isEn ? 'If Kayn is level 3 and you are healthy, Poppy can contest when W is ready and a wall is nearby. If W is down, you are low, or enemy lanes can rotate first, disengage.' : 'Si Kayn está nivel 3 y llegas con buena vida, Poppy puede disputarle si W está disponible y hay una pared cerca. Si gastaste W, estás bajo de vida o las líneas rivales pueden llegar primero, retírate.')
-            : (isEn ? 'Commit only with a level, health or numbers advantage. If those are unclear, do not force the duel.' : 'Entra solo con ventaja de nivel, vida o número de aliados. Si no está clara, no fuerces el duelo.'), icon: <Swords size={16} /> },
-          { title: isEn ? '4 · Steal decision' : '4 · Decisión de robo', text: isEn ? 'Stealing camps does not require changing your clear: cross only after you locate the enemy on the other side, check lane priority, take the nearest camp, and leave.' : 'Robar campamentos no exige cambiar toda tu ruta: cruza solo después de ubicar al rival al otro lado, revisa la prioridad de líneas, toma el campamento cercano y sal.', icon: <Check size={16} /> },
+          { title: isEn ? 'START' : 'INICIO', text: gamePlan.early, icon: <Eye size={16} /> },
+          { title: isEn ? 'TRACK' : 'SEGUIMIENTO', text: gamePlan.mid, icon: <Compass size={16} /> },
+          { title: isEn ? 'FIGHT OR LEAVE' : 'PELEA O RETÍRATE', text: poppyVsKayn
+            ? (isEn ? 'W ready and lane priority: contest. Otherwise, disengage.' : 'W disponible y prioridad: disputa. Si no, retírate.')
+            : (isEn ? 'Fight only with a clear health, level or numbers edge.' : 'Pelea solo con ventaja clara de vida, nivel o aliados.'), icon: <Swords size={16} /> },
         ].map((step) => (
           <div className="soft-tile" key={step.title} style={{ display: 'flex', alignItems: 'flex-start', gap: 9, padding: 11 }}>
             <span style={{ color: 'var(--accent-violet)', marginTop: 2 }}>{step.icon}</span>
@@ -190,9 +188,9 @@ export function JunglePathingGuide({ myChampion, enemyJungler, lang }: JunglePat
         ))}
       </div>
 
-      <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start', marginTop: 10, padding: 10, borderRadius: 10, background: 'var(--bg-soft)', color: 'var(--ink-secondary)', fontSize: '0.74rem', lineHeight: 1.4 }}>
-        <AlertTriangle size={16} style={{ flexShrink: 0, color: 'var(--accent-amber)' }} />
-        {isEn ? 'Path percentages describe what players chose, not what the enemy in your match will do. The duel verdict is tactical guidance; no public site measures who wins an isolated level-3 fight.' : 'Los porcentajes describen lo que eligieron otros jugadores, no lo que hará el rival de tu partida. El veredicto de duelo es orientación táctica; ninguna fuente pública mide quién gana un 1v1 aislado al nivel 3.'}
+      <div style={{ marginTop: 8, color: 'var(--ink-muted)', fontSize: '0.7rem' }}>
+        <AlertTriangle size={13} style={{ verticalAlign: 'middle', marginRight: 5, color: 'var(--accent-amber)' }} />
+        {isEn ? 'Route stats are trends, not live tracking; duel advice is not a measured 1v1 win rate.' : 'Las rutas son tendencias, no seguimiento en vivo; el duelo no es una estadística 1v1.'}
       </div>
     </section>
   );

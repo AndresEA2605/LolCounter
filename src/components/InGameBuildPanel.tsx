@@ -1349,6 +1349,7 @@ export function InGameBuildPanel({
           )}
 
           {/* 2-Column Pastel Gameplan & Matchup Notes */}
+          {!(myChampion && activeLane === 'JUNGLE' && enemyTeam[0]) && (
           <section className="surface-card" style={{ padding: 20 }}>
             <h3
               style={{
@@ -1404,6 +1405,7 @@ export function InGameBuildPanel({
               </p>
             </div>
           </section>
+          )}
             </>
           )}
         </div>

@@ -6,7 +6,7 @@ Prioritized by risk of giving a novice confidently wrong advice.
 
 - Replace broad `EARLY_FIGHTERS` vs `FARMING_JUNGLERS` duel verdicts with explicit reviewed matchup pairs or “no reliable duel evidence.” An archetype edge must not masquerade as a measured matchup result.
 - Build a source-backed jungle-path data set for common jungle champions, with patch, region, rank, queue, sample size, first-camp distribution, and top route sequences. Preserve an explicit “insufficient data” state.
-- Calibrate the current path-map camp anchors against the actual terrain/camp centers at desktop and mobile sizes. Validate both blue and red perspective; do not accept a diagram merely because its line stays inside a jungle region.
+- Recheck all path-map camp anchors against an authoritative current map at desktop/mobile sizes and both sides. Blue and Raptors were moved after user feedback; Red and Krugs were adjusted during terrain review. All six still need independent confirmation.
 - Make the plan respond to player-selected first camp/side, intended end lane, and enemy start observed through an optional manual input. Without live data, label predictions as priors.
 - Review the Poppy vs Kayn advice: the W/Q interaction is sourced, but there is no public isolated level-3 duel result. Keep the conditional wording and capture the retreat conditions.
 
