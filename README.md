@@ -33,3 +33,7 @@ La detección intenta leer `https://127.0.0.1:2999/liveclientdata/allgamedata`. 
 ## Nota
 
 Las recomendaciones curadas provienen de perfiles manuales. Los campeones sin perfil específico usan heurísticas basadas en atributos, roles y estadísticas oficiales. No sustituyen análisis estadístico por parche ni garantizan una victoria.
+
+## Base de conocimiento de LoL
+
+La memoria de fuentes, matchups, builds, rutas y preguntas pendientes vive en [docs/lol-knowledge](docs/lol-knowledge/INDEX.md). Actualízala cuando una investigación o corrección aporte conocimiento reutilizable.

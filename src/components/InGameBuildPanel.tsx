@@ -16,6 +16,7 @@ import type { BuildStyle, ChampionData, KaynForm, Lane, PatchDataset } from '../
 import { buildOpggMatchupUrl, championToOpggSlug, fetchOpggBuild, type OpggBuildData, type OpggCoreBuild } from '../services/opgg';
 import { localizeText } from '../i18n/localize';
 import { GuideBubble } from './GuideBubble';
+import { getJungleMatchupGamePlan } from '../engine/jungleMatchupPlan';
 import { JunglePathingGuide } from './JunglePathingGuide';
 
 interface InGameBuildPanelProps {
@@ -241,6 +242,9 @@ export function InGameBuildPanel({
     };
   }, [myChampion, enemyTeam.length, teamAnalysis, activeOpggBuild, selectedOpggCoreBuild, dataset, lang, activeLane, kaynForm]);
   const hasPositionSpecificStats = Boolean(activeOpggBuild && selectedOpggCoreBuild);
+  const jungleGamePlan = myChampion && activeLane === 'JUNGLE' && enemyTeam[0]
+    ? getJungleMatchupGamePlan(myChampion, enemyTeam[0], lang)
+    : null;
 
   const opggMatchupUrl = useMemo(() => {
     if (!myChampion) return null;
@@ -1367,7 +1371,7 @@ export function InGameBuildPanel({
                   </div>
                 </div>
                 <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--ink-secondary)', fontWeight: 500 }}>
-                  {localizeText(build.gameplanEs.early, lang)}
+                  {jungleGamePlan?.early ?? localizeText(build.gameplanEs.early, lang)}
                 </p>
               </div>
 
@@ -1381,7 +1385,7 @@ export function InGameBuildPanel({
                   </div>
                 </div>
                 <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--ink-secondary)', fontWeight: 500 }}>
-                  {localizeText(build.gameplanEs.mid, lang)}
+                  {jungleGamePlan?.mid ?? localizeText(build.gameplanEs.mid, lang)}
                 </p>
               </div>
             </div>
@@ -1396,7 +1400,7 @@ export function InGameBuildPanel({
                 </div>
               </div>
               <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--ink-secondary)', fontWeight: 500 }}>
-                {localizeText(build.gameplanEs.late, lang)}
+                {jungleGamePlan?.late ?? localizeText(build.gameplanEs.late, lang)}
               </p>
             </div>
           </section>
