@@ -17,20 +17,22 @@ It is LoL Counter's persistent research memory: it keeps patch-scoped facts, sou
 - Kayn's patch 16.24 route is hidden outside its matching Data Dragon patch family; stale route priors are not silently reused.
 - AD/AP composition is labeled as a heuristic index, not a measured share of team damage.
 - The pathing map asset is the user-supplied 1280 × 1103 image, with explicit per-camp, per-side anchors taken from the user's approximate coordinates.
+- A visual cross-check compared all 12 camp markers against a labeled map: no clear camp-identity mismatch was found. Exact pixel centers remain unverified because the images do not share a coordinate transform.
+- A cited patch 16.24 snapshot now records limited Graves, Kindred, Poppy, and Kayn build/path observations; OP.GG's paths for Graves/Kindred are rolling month aggregates across patches, and Poppy's route sample is insufficient. See [research expansion](patches/16.24-research-expansion.md).
 
 ## What is still missing
 
 - Reliable early-duel evidence for each common jungle matchup; public whole-game win rates cannot answer isolated 1v1 odds.
-- Patch-scoped path distributions for Poppy and most other jungle champions, plus stable sample metadata.
-- Authoritative verification of the new map's camp-center coordinates for both sides; current anchors are user-supplied approximations.
-- Broad matchup-specific plans and champion-role-build evidence, especially for hybrid/flex picks.
+- Fresh patch-scoped path distributions for Poppy and most other jungle champions, plus stable sample metadata. The new OP.GG snapshots for Graves and Kindred are rolling recent-month aggregates across patches, not patch-isolated recommendations.
+- Exact pixel-center verification of all six camp anchors on both sides. Visual camp identity was cross-checked, but the user image and labeled reference do not share a known coordinate transform.
+- Broad matchup-specific plans and champion-role-build evidence, especially for hybrid/flex picks; the new build snapshot is a small jungle-only pilot, not role-wide coverage.
 - Game-state facts (enemy location/health, lane priority, camp availability). The current plan is pre-game guidance and cannot observe these.
 
 ## Best next improvements
 
-1. Source path samples for the most played junglers and expose patch, region, rank, mode, and sample size in the UI.
-2. Validate the overlay against actual camp centers and add a way to choose/confirm start camp and intended end lane.
-3. Use available player inputs to recalculate the plan, while clearly separating observed state from prediction.
-4. Expand the same evidence standard to champion-role build pools and situational item triggers.
+1. Extend the [research snapshot](patches/16.24-research-expansion.md) only when a provider exposes patch-scoped routes and full sample metadata; then expose patch, region, rank, mode, and sample size in the UI.
+2. Verify exact marker centers against matching game-map terrain and add controls to select/confirm start camp and intended end lane.
+3. Use explicit player inputs to recalculate the plan, clearly separating observed state from prediction.
+4. Extend the evidence standard from the jungle-only pilot to champion-role build pools and situational item triggers.
 
 See the [research backlog](RESEARCH_BACKLOG.md) for prioritized tasks and the [learning log](LEARNING_LOG.md) for prompt-by-prompt changes.

@@ -29,7 +29,9 @@
 | Claim | Label | What the source supports |
 | --- | --- | --- |
 | The app's pathing image is the user-supplied 1280 × 1103 map. | User-supplied asset | Replaced the previous 1838 × 1149 asset; overlay dimensions and marker scale follow the new image. |
-| Blue side: Blue (450,450), Gromp (585,300), Wolves (550,500), Raptors (650,640), Red (520,750), Krugs (410,570). Red side: Blue (850,520), Gromp (1025,450), Wolves (900,400), Raptors (760,320), Red (950,600), Krugs (1010,700). | User estimate, not verified | Approximate pixel centers given by the user for the new image. Store them per camp and per side; route order must not move them. Do not mirror one side to invent the other. |
+| Blue side: Blue (450,450), Gromp (585,300), Wolves (550,500), Raptors (650,640), Red (520,750), Krugs (410,570). Red side: Blue (850,520), Gromp (1025,450), Wolves (900,400), Raptors (760,320), Red (950,600), Krugs (1010,700). | User estimate, visually cross-checked | Approximate pixel centers given by the user for the new image. Store them per camp and per side; route order must not move them. A visual comparison against a labeled camp reference found no obvious camp-identity mismatch, but it does not certify exact pixel centers because the artwork differs. See the [16.24 research expansion](../patches/16.24-research-expansion.md#camp-marker-review). |
+
+Do not call these official game-world coordinates. Exact center validation still needs a matching terrain/map transform or an in-game capture with camp markers.
 
 ## General rules for jungle advice
 

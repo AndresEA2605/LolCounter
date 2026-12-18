@@ -55,3 +55,11 @@ Append a short entry here whenever a user prompt produces reusable LoL knowledge
 - **Documentation correction:** Removed the obsolete README claim that the app detects the live League client; this build has no Live Client Data API integration.
 - **UI system:** Consolidated the visual tokens into a restrained deep-teal / warm-gold palette, reduced animated backdrop effects, established a consistent card and control system, and added a source/limitations footer.
 - **Files / tests:** Added regression tests for evidence boundaries and patch gating; corrected a build test that incorrectly required five items from a sparse synthetic fixture.
+
+## 2026-12-18 — Expand sourced jungle and build snapshots
+
+- **Research snapshot:** Added a cited OP.GG/Data Dragon patch-16.24 note for Graves, Kindred, Poppy, and Kayn, with Global/Ranked Solo-Duo/Emerald+ filters and sample sizes. OP.GG path data for Graves/Kindred is pooled across the recent month and multiple patches; Poppy remains insufficient for a reliable path recommendation.
+- **Matchup boundary:** Captured a Graves-vs-Kindred full-game matchup row (1,230 games) while keeping it separate from early-duel evidence. No isolated 1v1 conclusion was added.
+- **Build boundary:** Recorded the most common displayed item trios as popularity snapshots, not causal or situational purchase rules. Kayn's extracted row does not distinguish forms.
+- **Map review:** Cross-checked all 12 current camp markers against a labeled map. No clear camp-identity mismatch appeared, but exact pixel centering remains open because the reference art is not pixel-aligned to the app image.
+- **Files:** `patches/16.24-research-expansion.md`, `systems/jungle-matchups.md`, `STATUS.md`, and `RESEARCH_BACKLOG.md`. The research note contains the source list and remaining caveats.
