@@ -16,6 +16,7 @@ import type { BuildStyle, ChampionData, KaynForm, Lane, PatchDataset } from '../
 import { buildOpggMatchupUrl, championToOpggSlug, fetchOpggBuild, type OpggBuildData, type OpggCoreBuild } from '../services/opgg';
 import { localizeText } from '../i18n/localize';
 import { GuideBubble } from './GuideBubble';
+import { JunglePathingGuide } from './JunglePathingGuide';
 
 interface InGameBuildPanelProps {
   dataset: PatchDataset;
@@ -1016,6 +1017,13 @@ export function InGameBuildPanel({
 
           {build && (
             <>
+          {myChampion && activeLane === 'JUNGLE' && enemyTeam[0] && (
+            <JunglePathingGuide
+              myChampion={myChampion}
+              enemyJungler={enemyTeam[0]}
+              lang={lang}
+            />
+          )}
           <section className="surface-card" style={{ padding: 16 }}>
             <div style={{ fontWeight: 800, color: 'var(--ink-primary)', marginBottom: 8 }}>
               {lang === 'en' ? 'Choose a build focus' : 'Elige el enfoque de la build'}
