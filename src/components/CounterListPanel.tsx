@@ -36,11 +36,16 @@ export function CounterListPanel({
   onSelectEnemy,
   onOpenBuildWithCounter,
 }: CounterListPanelProps) {
-  const [laneFilter, setLaneFilter] = useState<Lane | 'ALL'>('ALL');
+  const [laneSelection, setLaneSelection] = useState<{ championId: string; lane: Lane | 'ALL' } | null>(null);
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
   const [opggData, setOpggData] = useState<OpggCounterData | null>(null);
   const [opggFailedKey, setOpggFailedKey] = useState<string | null>(null);
   const t = getUiText(lang);
+  const laneFilter = enemyChampion
+    ? laneSelection?.championId === enemyChampion.id
+      ? laneSelection.lane
+      : inferLanes(enemyChampion)[0] ?? 'ALL'
+    : 'ALL';
 
   const laneLabels: Record<Lane | 'ALL', string> = {
     ALL: t.laneAll,
@@ -89,6 +94,23 @@ export function CounterListPanel({
     opggData.lane === opggQueryLane
       ? opggData
       : null;
+
+  // A single recommendation leads the flow, but fallback heuristics are
+  // explicitly labeled so they cannot be mistaken for a verified counter.
+  const recommendationLane: Lane = laneFilter === 'ALL'
+    ? enemyChampion ? inferLanes(enemyChampion)[0] ?? 'MID' : 'MID'
+    : laneFilter;
+  const laneSpecificCounters = counters.filter((pick) => pick.lanes.includes(recommendationLane));
+  const curatedRecommendation = laneSpecificCounters
+    .filter((pick) => pick.source === 'curated')
+    .sort((a, b) => ({ 'S+': 0, S: 1, A: 2 }[a.tier] - { 'S+': 0, S: 1, A: 2 }[b.tier]))[0];
+  const recommendedPick = curatedRecommendation
+    ?? laneSpecificCounters.find((pick) => pick.source === 'meta-engine')
+    ?? laneSpecificCounters[0]
+    ?? null;
+  const remainingCounters = recommendedPick
+    ? counters.filter((pick) => pick.champion.id !== recommendedPick.champion.id)
+    : counters;
 
   const toggleExpand = (id: string) => {
     setExpandedIds((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -231,7 +253,7 @@ export function CounterListPanel({
                   <button
                     key={opt.value}
                     type="button"
-                    onClick={() => setLaneFilter(opt.value)}
+                    onClick={() => enemyChampion && setLaneSelection({ championId: enemyChampion.id, lane: opt.value })}
                     className={`filter-pill ${isActive ? 'active' : ''}`}
                   >
                     <span>{laneLabels[opt.value]}</span>
@@ -244,7 +266,64 @@ export function CounterListPanel({
             </div>
           </div>
 
-          {counters.length === 0 ? (
+          {recommendedPick && (
+            <article
+              className="surface-card"
+              style={{
+                padding: 20,
+                display: 'flex',
+                flexWrap: 'wrap',
+                gap: 18,
+                alignItems: 'center',
+                border: '2px solid var(--accent-violet)',
+                background: 'linear-gradient(135deg, var(--bg-surface), var(--accent-violet-soft))',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 16, minWidth: 0, flex: '1 1 300px' }}>
+                <img
+                  src={recommendedPick.champion.imageUrl}
+                  alt={lang === 'en' ? recommendedPick.champion.nameEn : recommendedPick.champion.nameEs}
+                  width={76}
+                  height={76}
+                  style={{ borderRadius: 16, objectFit: 'cover', flexShrink: 0, border: '2px solid var(--accent-violet)' }}
+                />
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: '1.05rem', fontWeight: 900, letterSpacing: '0.08em', color: 'var(--accent-violet)' }}>
+                    {lang === 'en' ? 'RECOMMENDED' : 'RECOMENDADO'}
+                  </div>
+                  <h3 style={{ margin: '3px 0', fontSize: '1.2rem', color: 'var(--ink-primary)' }}>
+                    {lang === 'en' ? recommendedPick.champion.nameEn : recommendedPick.champion.nameEs}
+                  </h3>
+                  <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--ink-secondary)' }}>
+                    {laneLabels[recommendationLane]} · {recommendedPick.source === 'curated'
+                      ? (lang === 'en' ? 'Champion matchup profile' : 'Perfil de matchup del campeón')
+                      : recommendedPick.source === 'meta-engine'
+                        ? (lang === 'en' ? 'Archetype-based suggestion' : 'Sugerencia por arquetipo')
+                        : (lang === 'en' ? 'General lane suggestion' : 'Sugerencia general de línea')}
+                  </div>
+                  <p style={{ margin: '7px 0 0', fontSize: '0.84rem', color: 'var(--ink-primary)' }}>
+                    {localizeText(recommendedPick.reasonEs, lang)}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="primary-pill-btn"
+                onClick={() => onOpenBuildWithCounter(recommendedPick.champion, enemyChampion)}
+                style={{ minHeight: 44, padding: '10px 16px', fontWeight: 800, whiteSpace: 'nowrap' }}
+              >
+                {lang === 'en' ? 'Recommended answer' : 'Ver respuesta'}
+                <ArrowRight size={15} />
+              </button>
+              <div style={{ flex: '1 0 100%', fontSize: '0.72rem', color: 'var(--ink-secondary)' }} role="note">
+                {lang === 'en'
+                  ? 'Recommended means the best supported option in the selected lane; no champion is a guaranteed perfect counter.'
+                  : 'Recomendado significa la opción mejor respaldada para esta línea; ningún campeón garantiza un counter perfecto.'}
+              </div>
+            </article>
+          )}
+
+          {remainingCounters.length === 0 ? (
             <div
               className="surface-card"
               style={{
@@ -267,7 +346,7 @@ export function CounterListPanel({
             </div>
           ) : (
           <div className="grid-counters">
-            {counters.map((pick, index) => {
+            {remainingCounters.map((pick, index) => {
               const tierClass =
                 pick.tier === 'S+'
                   ? 'tier-Splus'
@@ -275,7 +354,7 @@ export function CounterListPanel({
                     ? 'tier-S'
                     : 'tier-A';
               const isExpanded = Boolean(expandedIds[pick.champion.id]);
-              const isBestPick = index === 0;
+              const isBestPick = index === 0 && !recommendedPick;
               const opggCandidate = activeOpggData?.candidates.find(
                 (candidate) =>
                   candidate.slug === championToOpggSlug(pick.champion.nameEn),

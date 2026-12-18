@@ -12,8 +12,8 @@ import {
 import { getTeamCounterBuild, inferLanes } from '../engine/counterEngine';
 import { getUiText, type Lang } from '../i18n/translations';
 import { normalizeSearchText } from '../services/ddragon';
-import type { ChampionData, Lane, PatchDataset } from '../types/lol';
-import { buildOpggMatchupUrl, championToOpggSlug, fetchOpggBuild, type OpggBuildData } from '../services/opgg';
+import type { BuildStyle, ChampionData, Lane, PatchDataset } from '../types/lol';
+import { buildOpggMatchupUrl, championToOpggSlug, fetchOpggBuild, type OpggBuildData, type OpggCoreBuild } from '../services/opgg';
 import { localizeText } from '../i18n/localize';
 import { GuideBubble } from './GuideBubble';
 
@@ -27,6 +27,54 @@ interface InGameBuildPanelProps {
   onChangeEnemyTeam: (team: ChampionData[]) => void;
 }
 
+function buildSignature(build: OpggCoreBuild): string {
+  return [...build.itemIds].sort().join(':');
+}
+
+function chooseOpggCoreBuild(
+  data: OpggBuildData,
+  style: BuildStyle,
+  dataset: PatchDataset,
+  enemyDamage: { adPct: number; apPct: number },
+): OpggCoreBuild | null {
+  const options = data.coreBuilds ?? [];
+  if (options.length === 0) return null;
+  if (style === 'recommended') return options[0];
+
+  const utilityIds = new Set(['3109', '3190', '3050', '3222', '3107', '2065', '3504', '4005', '3116', '3165', '3076', '3026']);
+  const defensiveIds = new Set(['3157', '3102', '3156', '2504', '3143', '3110', '3026', '3190', '3047', '3111']);
+  const score = (option: OpggCoreBuild) => {
+    let total = 0;
+    for (const id of option.itemIds) {
+      const item = dataset.itemsById[id];
+      if (!item) continue;
+      const stats = item.stats;
+      const attack = (stats.FlatMagicDamageMod ?? 0) * 0.1 +
+        (stats.FlatPhysicalDamageMod ?? 0) * 0.1 +
+        (stats.FlatCritChanceMod ?? 0) * 100 +
+        (stats.PercentAttackSpeedMod ?? 0) * 25 +
+        (stats.PercentArmorPenetrationMod ?? 0) * 40 +
+        (stats.PercentMagicPenetrationMod ?? 0) * 40;
+      const defense = (stats.FlatHPPoolMod ?? 0) * 0.015 +
+        (stats.FlatArmorMod ?? 0) * (enemyDamage.adPct >= enemyDamage.apPct ? 0.7 : 0.2) +
+        (stats.FlatSpellBlockMod ?? 0) * (enemyDamage.apPct > enemyDamage.adPct ? 0.7 : 0.2) +
+        (defensiveIds.has(id) ? 3 : 0);
+      const utility = (utilityIds.has(id) ? 4 : 0) +
+        (item.tags.some((tag) => /Support|AbilityHaste|Mana|Heal|Shield/i.test(tag)) ? 1 : 0);
+      total += style === 'damage' ? attack : style === 'defensive' ? defense : utility;
+    }
+    return total + Math.log10(Math.max(1, option.games ?? 1)) * 0.05;
+  };
+
+  const recommendedSignature = buildSignature(options[0]);
+  const alternative = [...options]
+    .filter((option) => buildSignature(option) !== recommendedSignature)
+    .map((option) => ({ option, score: score(option) }))
+    .sort((a, b) => b.score - a.score)[0];
+  if (!alternative || alternative.score < (style === 'damage' ? 1 : 2)) return null;
+  return alternative.option;
+}
+
 export function InGameBuildPanel({
   dataset,
   lang,
@@ -37,12 +85,19 @@ export function InGameBuildPanel({
   onChangeEnemyTeam,
 }: InGameBuildPanelProps) {
   const t = getUiText(lang);
+  const buildStyleOptions: Array<{ value: BuildStyle; label: string }> = [
+    { value: 'recommended', label: lang === 'en' ? 'Recommended' : 'Recomendada' },
+    { value: 'defensive', label: lang === 'en' ? 'Defensive' : 'Defensiva' },
+    { value: 'damage', label: lang === 'en' ? 'Damage' : 'Daño' },
+    { value: 'utility', label: lang === 'en' ? 'Utility' : 'Utilidad' },
+  ];
   const [opggBuild, setOpggBuild] = useState<OpggBuildData | null>(null);
   const [opggBuildFailedKey, setOpggBuildFailedKey] = useState<string | null>(null);
   const [pickTarget, setPickTarget] = useState<'me' | 'enemy'>(() =>
     myChampion ? 'enemy' : 'me',
   );
   const [gridQuery, setGridQuery] = useState('');
+  const [buildStyle, setBuildStyle] = useState<BuildStyle>('recommended');
   const [laneChoice, setLaneChoice] = useState<{ championId: string; lane: Lane } | null>(null);
 
   const activeLane = myChampion
@@ -54,14 +109,36 @@ export function InGameBuildPanel({
   const teamAnalysis = useMemo(() => {
     if (enemyTeam.length === 0) return null;
     // Compute team damage & threats even before myChampion is chosen
-    return getTeamCounterBuild(myChampion ?? enemyTeam[0], enemyTeam, dataset, activeLane);
-  }, [myChampion, enemyTeam, dataset, activeLane]);
+    return getTeamCounterBuild(myChampion ?? enemyTeam[0], enemyTeam, dataset, activeLane, buildStyle);
+  }, [myChampion, enemyTeam, dataset, activeLane, buildStyle]);
 
   const activeOpggBuild = myChampion && opggBuild &&
     opggBuild?.championSlug === championToOpggSlug(myChampion.nameEn) &&
     opggBuild.lane === activeLane
       ? opggBuild
       : null;
+
+  const selectedOpggCoreBuild = useMemo(
+    () => activeOpggBuild && teamAnalysis
+      ? chooseOpggCoreBuild(activeOpggBuild, buildStyle, dataset, teamAnalysis.teamDamageProfile)
+      : null,
+    [activeOpggBuild, teamAnalysis, buildStyle, dataset],
+  );
+
+  const buildStyleDescription: Record<BuildStyle, string> = {
+    recommended: activeOpggBuild && selectedOpggCoreBuild
+      ? lang === 'en' ? 'Most common core build for this champion and position on OP.GG.' : 'N\u00FAcleo m\u00E1s frecuente en OP.GG para este campe\u00F3n y posici\u00F3n.'
+      : lang === 'en' ? 'Local role-aware fallback; no usable OP.GG core build was returned.' : 'Alternativa local seg\u00FAn el rol; OP.GG no devolvi\u00F3 un n\u00FAcleo utilizable.',
+    defensive: selectedOpggCoreBuild && buildStyle === 'defensive'
+      ? lang === 'en' ? 'Defensive alternative found in this position’s OP.GG builds.' : 'Variante defensiva encontrada entre las builds de esta posición en OP.GG.'
+      : lang === 'en' ? 'Heuristic option: moves a defensive answer earlier for the enemy team damage.' : 'Opción heurística: adelanta una respuesta defensiva según el daño rival.',
+    damage: selectedOpggCoreBuild && buildStyle === 'damage'
+      ? lang === 'en' ? 'Offensive alternative found in this position’s OP.GG builds.' : 'Variante ofensiva encontrada entre las builds de esta posición en OP.GG.'
+      : lang === 'en' ? 'Heuristic option: prioritizes champion damage, with less room for defense and utility.' : 'Opción heurística: prioriza el daño y deja menos espacio para defensa y utilidad.',
+    utility: selectedOpggCoreBuild && buildStyle === 'utility'
+      ? lang === 'en' ? 'Utility alternative found in this position’s OP.GG builds.' : 'Variante de utilidad encontrada entre las builds de esta posición en OP.GG.'
+      : lang === 'en' ? 'Heuristic option: prioritizes control, healing, shields, anti-heal, or effects that fit this champion.' : 'Opción heurística: prioriza control, curación, escudos, anti-curación o efectos acordes al campeón.',
+  };
 
   const build = useMemo(() => {
     if (!myChampion || enemyTeam.length === 0) return null;
@@ -74,16 +151,14 @@ export function InGameBuildPanel({
       '1054', '1055', '1056', '1082', '1083',
       '1101', '1102', '1103', '3865', '3869', '3870', '3871', '3876', '3877',
       ...bootIds,
-      ...teamAnalysis.antiCounterItems.map((i) => i.item.id),
-      ...(teamAnalysis.boots ? [teamAnalysis.boots.item.id] : []),
     ]);
     const opggItems = activeOpggBuild.itemIds
       .map((id) => dataset.itemsById[id])
       .filter((item): item is NonNullable<typeof item> => Boolean(item));
-    const opggCoreItems = opggItems
-      .filter((item) => !excludedOpggIds.has(item.id))
-      .filter((item) => item.goldTotal >= 1800)
-      .slice(0, 3)
+    const opggCoreItems = (selectedOpggCoreBuild?.itemIds ?? [])
+      .map((id) => dataset.itemsById[id])
+      .filter((item): item is NonNullable<typeof item> => Boolean(item))
+      .filter((item) => !excludedOpggIds.has(item.id) && item.goldTotal >= 1800)
       .map((item, index) => ({
         item,
         category: 'core' as const,
@@ -93,8 +168,6 @@ export function InGameBuildPanel({
           : `Build popular en OP.GG para ${myChampion.nameEs}.`,
       }));
 
-    if (opggCoreItems.length === 0) return teamAnalysis;
-
     const jungleStarterIds = new Set(['1101', '1102', '1103']);
     const supportStarterIds = new Set(['3865', '3869', '3870', '3871', '3876', '3877']);
     const laneStarterIds = activeLane === 'JUNGLE'
@@ -102,8 +175,14 @@ export function InGameBuildPanel({
       : activeLane === 'SUPPORT'
         ? supportStarterIds
         : new Set(['1054', '1055', '1056']);
-    const opggStarter = opggItems.find((item) => laneStarterIds.has(item.id));
-    const opggBoots = opggItems.find((item) => bootIds.has(item.id));
+    const opggStarter = (activeOpggBuild.starterItemIds ?? [])
+      .map((id) => dataset.itemsById[id])
+      .find((item) => item && laneStarterIds.has(item.id)) ??
+      opggItems.find((item) => laneStarterIds.has(item.id));
+    const opggBoots = (activeOpggBuild.bootItemIds ?? [])
+      .map((id) => dataset.itemsById[id])
+      .find((item) => item && bootIds.has(item.id)) ??
+      opggItems.find((item) => bootIds.has(item.id));
     let coreIndex = 0;
     const orderedBuild = teamAnalysis.orderedBuild
       .map((step) => {
@@ -139,8 +218,20 @@ export function InGameBuildPanel({
         cumulativeGold: steps.slice(0, index + 1).reduce((gold, itemStep) => gold + itemStep.item.goldTotal, 0),
       }));
 
-    return { ...teamAnalysis, coreItems: opggCoreItems, orderedBuild };
-  }, [myChampion, enemyTeam.length, teamAnalysis, activeOpggBuild, dataset, lang, activeLane]);
+    const uniqueSteps = orderedBuild.filter((step, index, steps) =>
+      steps.findIndex((candidate) => candidate.item.id === step.item.id) === index,
+    ).map((step, index, steps) => ({
+      ...step,
+      stepNumber: index + 1,
+      cumulativeGold: steps.slice(0, index + 1).reduce((gold, itemStep) => gold + itemStep.item.goldTotal, 0),
+    }));
+
+    return {
+      ...teamAnalysis,
+      coreItems: opggCoreItems.length > 0 ? opggCoreItems : teamAnalysis.coreItems,
+      orderedBuild: uniqueSteps,
+    };
+  }, [myChampion, enemyTeam.length, teamAnalysis, activeOpggBuild, selectedOpggCoreBuild, dataset, lang, activeLane]);
 
   const opggMatchupUrl = useMemo(() => {
     if (!myChampion) return null;
@@ -878,6 +969,35 @@ export function InGameBuildPanel({
 
           {build && (
             <>
+          <section className="surface-card" style={{ padding: 16 }}>
+            <div style={{ fontWeight: 800, color: 'var(--ink-primary)', marginBottom: 8 }}>
+              {lang === 'en' ? 'Choose a build focus' : 'Elige el enfoque de la build'}
+            </div>
+            <div className="filter-pills-row" role="group" aria-label={lang === 'en' ? 'Build focus' : 'Enfoque de build'}>
+              {buildStyleOptions.map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  className={`filter-pill ${buildStyle === option.value ? 'active' : ''}`}
+                  aria-pressed={buildStyle === option.value}
+                  onClick={() => setBuildStyle(option.value)}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+            <p style={{ margin: '8px 0 0', fontSize: '0.76rem', color: 'var(--ink-secondary)' }} role="status">
+              {buildStyleDescription[buildStyle]}
+              {selectedOpggCoreBuild && (
+                <span>
+                  {' · '}{selectedOpggCoreBuild.pickRate?.toFixed(1) ?? '—'}% {lang === 'en' ? 'pick' : 'de selección'}
+                  {' · '}{selectedOpggCoreBuild.winRate?.toFixed(1) ?? '—'}% WR
+                  {' · '}{selectedOpggCoreBuild.games?.toLocaleString(lang === 'en' ? 'en-US' : 'es-ES') ?? '—'} {lang === 'en' ? 'games' : 'partidas'}
+                </span>
+              )}
+            </p>
+          </section>
+
           {/* Exact Step-by-Step Purchase Order */}
           <section className="surface-card" style={{ padding: 20 }}>
             <GuideBubble

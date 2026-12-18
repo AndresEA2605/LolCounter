@@ -21,8 +21,18 @@ export interface OpggBuildData {
   lane: Lane;
   itemIds: string[];
   itemNames: string[];
+  coreBuilds: OpggCoreBuild[];
+  starterItemIds: string[];
+  bootItemIds: string[];
   sourceUrl: string;
   fetchedAt: number;
+}
+
+export interface OpggCoreBuild {
+  itemIds: string[];
+  pickRate: number | null;
+  winRate: number | null;
+  games: number | null;
 }
 
 export interface OpggTierEntry {
@@ -43,6 +53,7 @@ export interface OpggTierData {
 
 const CACHE_PREFIX = 'lol_counter_opgg_v1_';
 const CACHE_TTL_MS = 1000 * 60 * 60 * 6;
+const BUILD_CACHE_TTL_MS = 1000 * 60 * 15;
 const TIER_CACHE_TTL_MS = 1000 * 60 * 15;
 const NEGATIVE_TTL_MS = 1000 * 60 * 3; // no martillear OP.GG si acaba de fallar
 const REQUEST_TIMEOUT_MS = 12_000;
@@ -312,8 +323,8 @@ export async function fetchOpggBuild(
 ): Promise<OpggBuildData> {
   const championSlug = championToOpggSlug(championNameEn);
   const opggLane = laneToOpgg(lane);
-  const cacheKey = `build:${championSlug}:${opggLane}`;
-  const cached = readCache<OpggBuildData>(cacheKey);
+  const cacheKey = `build:v2:${championSlug}:${opggLane}`;
+  const cached = readCache<OpggBuildData>(cacheKey, BUILD_CACHE_TTL_MS);
   if (cached) return cached;
   if (readNegativeCache(cacheKey)) {
     throw new Error('OP.GG no disponible (reintentando en unos minutos)');
@@ -351,11 +362,45 @@ export async function fetchOpggBuild(
   }
   clearNegativeCache(cacheKey);
 
+  const tables = [...html.matchAll(/<table\b[^>]*>([\s\S]*?)<\/table>/gi)].map((match) => match[1]);
+  const coreBuildTable = tables.find((table) =>
+    /<caption[^>]*>\s*Builds Table\s*<\/caption>/i.test(table) && /Core builds/i.test(table),
+  );
+  const coreBuilds: OpggCoreBuild[] = [];
+  if (coreBuildTable) {
+    for (const rowMatch of coreBuildTable.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)) {
+      const cells = [...rowMatch[1].matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)].map((cell) => cell[1]);
+      if (cells.length < 3) continue;
+      const rowItems = [...cells[0].matchAll(/\/item\/(\d+)\.png/gi)].map((match) => match[1]);
+      const gamesMatch = stripHtml(cells[1]).match(/([\d,]+)\s+games?/i);
+      const games = gamesMatch ? Number(gamesMatch[1].replace(/,/g, '')) : null;
+      if (rowItems.length < 2 || !games) continue;
+      coreBuilds.push({
+        itemIds: [...new Set(rowItems)],
+        pickRate: parsePercent(cells[1]),
+        winRate: parsePercent(cells[2]),
+        games,
+      });
+    }
+  }
+
+  const starterTable = tables.find((table) => /Starter items/i.test(table) && /Items Table/i.test(table));
+  const bootTable = tables.find((table) => /<caption[^>]*>\s*Boots Table\s*<\/caption>/i.test(table));
+  const itemIdsInTable = (table: string | undefined) => {
+    if (!table) return [];
+    const firstDataRow = table.match(/<tr\b[^>]*>([\s\S]*?)<\/tr>/i)?.[1];
+    const firstCell = firstDataRow?.match(/<td\b[^>]*>([\s\S]*?)<\/td>/i)?.[1];
+    return firstCell ? [...new Set([...firstCell.matchAll(/\/item\/(\d+)\.png/gi)].map((match) => match[1]))] : [];
+  };
+
   const data: OpggBuildData = {
     championSlug,
     lane,
     itemIds,
     itemNames,
+    coreBuilds,
+    starterItemIds: itemIdsInTable(starterTable),
+    bootItemIds: itemIdsInTable(bootTable),
     sourceUrl,
     fetchedAt: Date.now(),
   };

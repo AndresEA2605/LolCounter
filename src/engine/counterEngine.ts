@@ -2,6 +2,7 @@ import { CHAMPION_LANE_MAP, CHAMPION_PROFILES, type ChampTrait } from '../data/m
 import { formatChampionTags } from '../i18n/translations';
 import type {
   BuildItemRecommendation,
+  BuildStyle,
   ChampionData,
   CounterBuildResult,
   CounterPick,
@@ -356,12 +357,19 @@ type BuildClass =
   | 'TANK'
   | 'ENCHANTER';
 
-function classifyMyChampion(champ: ChampionData): BuildClass {
+type CorePoolEntry = { ids: string[]; terms: string[]; reason: string; reasonEn: string };
+
+const ENCHANTER_SUPPORT_IDS = new Set([
+  'Bard', 'Ivern', 'Janna', 'Karma', 'Lulu', 'Milio', 'Nami', 'RenataGlasc',
+  'Seraphine', 'Sona', 'Soraka', 'Yuumi', 'Zilean',
+]);
+
+function classifyMyChampion(champ: ChampionData, lane: Lane): BuildClass {
   const tags = champ.tags;
   const isAP = champ.info.magic > champ.info.attack;
 
+  if (lane === 'SUPPORT' && ENCHANTER_SUPPORT_IDS.has(champ.id)) return 'ENCHANTER';
   if (tags.includes('Marksman')) return 'CRIT_MARKSMAN';
-  if (tags.includes('Support') && isAP && champ.info.defense < 6) return 'ENCHANTER';
   if (tags.includes('Tank') && !tags.includes('Fighter')) return 'TANK';
   if (tags.includes('Assassin')) return isAP ? 'AP_ASSASSIN' : 'AD_ASSASSIN';
   if (tags.includes('Mage')) return 'AP_MAGE';
@@ -405,10 +413,11 @@ export function getTeamCounterBuild(
   enemies: ChampionData[],
   dataset: PatchDataset,
   lane: Lane = inferLanes(myChamp)[0] ?? 'MID',
+  buildStyle: BuildStyle = 'recommended',
 ): CounterBuildResult {
   const validEnemies = enemies.length > 0 ? enemies : [myChamp];
   const primaryEnemy = validEnemies[0];
-  const myClass = classifyMyChampion(myChamp);
+  const myClass = classifyMyChampion(myChamp, lane);
 
   let apWeight = 0;
   let adWeight = 0;
@@ -681,10 +690,7 @@ export function getTeamCounterBuild(
     );
   }
 
-  const corePoolByClass: Record<
-    BuildClass,
-    Array<{ ids: string[]; terms: string[]; reason: string; reasonEn: string }>
-  > = {
+  const corePoolByClass: Record<BuildClass, CorePoolEntry[]> = {
     AD_BRUISER: [
       { ids: ['3078', '6610'], terms: ['Trinity Force', 'Sundered Sky'], reason: 'Núcleo de daño, vida y aceleración para duelos.', reasonEn: 'Damage, health and haste core for duels.' },
       { ids: ['3053', '6333'], terms: ["Sterak's Gage", 'Guantelete de Sterak'], reason: 'Escudo y tenacidad para aguantar peleas en equipo.', reasonEn: 'Shield and tenacity to survive teamfights.' },
@@ -767,7 +773,114 @@ export function getTeamCounterBuild(
           ]
         : corePoolByClass[myClass];
 
-  for (const entry of roleCorePool) {
+  const damageCorePoolByClass: Record<BuildClass, CorePoolEntry[]> = {
+    AD_BRUISER: [
+      { ids: ['3078', '6631'], terms: ['Trinity Force', 'Stridebreaker'], reason: 'Enfoca el oro en da\u00f1o de combate y movilidad.', reasonEn: 'Focuses gold on combat damage and mobility.' },
+      { ids: ['3074', '3153'], terms: ['Ravenous Hydra', 'Blade of the Ruined King'], reason: 'Aumenta el da\u00f1o sostenido y la presi\u00f3n contra objetivos con vida.', reasonEn: 'Raises sustained damage and pressure against high-health targets.' },
+      { ids: ['3036', '6333'], terms: ["Lord Dominik's Regards", "Death's Dance"], reason: 'A\u00f1ade penetraci\u00f3n o da\u00f1o de combate para cerrar peleas.', reasonEn: 'Adds penetration or combat damage to finish fights.' },
+    ],
+    AD_ASSASSIN: corePoolByClass.AD_ASSASSIN,
+    CRIT_MARKSMAN: [
+      { ids: ['3031', '2523'], terms: ['Infinity Edge', 'Hexoptics C44'], reason: 'Prioriza da\u00f1o de ataque y cr\u00edtico en tus golpes.', reasonEn: 'Prioritizes attack damage and critical strike damage.' },
+      { ids: ['3036', '3033'], terms: ["Lord Dominik's Regards", 'Mortal Reminder'], reason: 'A\u00f1ade penetraci\u00f3n contra armadura.', reasonEn: 'Adds penetration against armor.' },
+      { ids: ['6672', '3085'], terms: ['Kraken Slayer', "Runaan's Hurricane"], reason: 'Aumenta el da\u00f1o sostenido y la velocidad de ataque.', reasonEn: 'Raises sustained damage and attack speed.' },
+    ],
+    AP_MAGE: [
+      { ids: ['6653', '3089'], terms: ["Liandry's Torment", "Rabadon's Deathcap"], reason: 'Prioriza poder de habilidad y da\u00f1o m\u00e1gico.', reasonEn: 'Prioritizes ability power and magic damage.' },
+      { ids: ['4645', '3135'], terms: ['Shadowflame', 'Void Staff'], reason: 'A\u00f1ade penetraci\u00f3n m\u00e1gica para atravesar resistencias.', reasonEn: 'Adds magic penetration to cut through resistance.' },
+      { ids: ['3089', '6655'], terms: ["Rabadon's Deathcap", "Luden's Echo"], reason: 'Escala el da\u00f1o explosivo en las peleas tard\u00edas.', reasonEn: 'Scales burst damage in late fights.' },
+    ],
+    AP_ASSASSIN: [
+      { ids: ['3100', '4646'], terms: ['Lich Bane', 'Stormsurge'], reason: 'Potencia el combo explosivo sobre un objetivo prioritario.', reasonEn: 'Amplifies burst combos against a priority target.' },
+      { ids: ['4645', '3089'], terms: ['Shadowflame', "Rabadon's Deathcap"], reason: 'Aumenta el da\u00f1o m\u00e1gico contra objetivos fr\u00e1giles.', reasonEn: 'Increases magic damage against fragile targets.' },
+      { ids: ['3135', '3089'], terms: ['Void Staff', "Rabadon's Deathcap"], reason: 'Combina penetraci\u00f3n y escalado de poder de habilidad.', reasonEn: 'Combines penetration and ability power scaling.' },
+    ],
+    TANK: [
+      { ids: ['3068', '6662'], terms: ['Sunfire Aegis', 'Iceborn Gauntlet'], reason: 'Aumenta el da\u00f1o en combate sin abandonar por completo la resistencia.', reasonEn: 'Raises combat damage without giving up all durability.' },
+      { ids: ['3075', '3742'], terms: ['Thornmail', "Dead Man's Plate"], reason: 'A\u00f1ade da\u00f1o y amenaza al acercarte a los carries.', reasonEn: 'Adds damage and threat when reaching enemy carries.' },
+      { ids: ['3084', '6665'], terms: ['Protoplasm Harness', "Jak'Sho"], reason: 'Mantiene una base resistente mientras ampl\u00eda tu presencia en peleas.', reasonEn: 'Keeps a durable base while improving teamfight presence.' },
+    ],
+    ENCHANTER: [
+      { ids: ['6655', '3089'], terms: ["Luden's Echo", "Rabadon's Deathcap"], reason: 'Cambia las mejoras al equipo por poder de habilidad y da\u00f1o personal.', reasonEn: 'Trades team buffs for ability power and personal damage.' },
+      { ids: ['4645', '3135'], terms: ['Shadowflame', 'Void Staff'], reason: 'Usa penetraci\u00f3n m\u00e1gica para que tus habilidades peguen m\u00e1s.', reasonEn: 'Uses magic penetration to make your spells hit harder.' },
+      { ids: ['3089', '6653'], terms: ["Rabadon's Deathcap", "Liandry's Torment"], reason: 'Escala el da\u00f1o m\u00e1gico para las peleas prolongadas.', reasonEn: 'Scales magic damage for extended fights.' },
+    ],
+  };
+
+  const utilityCorePoolByClass: Record<BuildClass, CorePoolEntry[]> = {
+    AD_BRUISER: [
+      { ids: ['3071', '3053'], terms: ['Black Cleaver', "Sterak's Gage"], reason: 'Aporta debilitaci\u00f3n de armadura y supervivencia para el equipo.', reasonEn: 'Adds armor shred and survivability for your team.' },
+      { ids: ['6631', '3153'], terms: ['Stridebreaker', 'Blade of the Ruined King'], reason: 'Facilita alcanzar objetivos y perseguirlos.', reasonEn: 'Helps reach and chase down targets.' },
+      { ids: ['6333', '3078'], terms: ["Death's Dance", 'Trinity Force'], reason: 'Mejora la resistencia y el ritmo de tus entradas.', reasonEn: 'Improves durability and the pace of your engages.' },
+    ],
+    AD_ASSASSIN: [
+      { ids: ['3179', '3814'], terms: ['Umbral Glaive', 'Edge of Night'], reason: 'Aporta control de visi\u00f3n y protecci\u00f3n para entrar.', reasonEn: 'Adds vision control and protection for engages.' },
+      { ids: ['6694', '3179'], terms: ["Serylda's Grudge", 'Umbral Glaive'], reason: 'Combina ralentizaci\u00f3n, penetraci\u00f3n y control de visi\u00f3n.', reasonEn: 'Combines slows, penetration, and vision control.' },
+      { ids: ['3814', '6697'], terms: ['Edge of Night', 'Hubris'], reason: 'Protege una entrada y conserva el potencial de eliminar carries.', reasonEn: 'Protects an engage while keeping carry-kill potential.' },
+    ],
+    CRIT_MARKSMAN: [
+      { ids: ['3033', '3094'], terms: ['Mortal Reminder', 'Rapid Firecannon'], reason: 'A\u00f1ade anti-curaci\u00f3n o alcance para responder a la partida.', reasonEn: 'Adds anti-heal or range to answer the game state.' },
+      { ids: ['3094', '3026'], terms: ['Rapid Firecannon', 'Guardian Angel'], reason: 'Prioriza alcance seguro y una segunda oportunidad para pegar.', reasonEn: 'Prioritizes safe range and a second chance to deal damage.' },
+      { ids: ['3033', '3072'], terms: ['Mortal Reminder', 'Bloodthirster'], reason: 'Combina anti-curaci\u00f3n con sustain para peleas largas.', reasonEn: 'Combines anti-heal and sustain for long fights.' },
+    ],
+    AP_MAGE: [
+      { ids: ['3116', '3165'], terms: ["Rylai's Crystal Scepter", 'Morellonomicon'], reason: 'A\u00f1ade ralentizaci\u00f3n y anti-curaci\u00f3n manteniendo el da\u00f1o de mago.', reasonEn: 'Adds slows and anti-heal while keeping mage damage.' },
+      { ids: ['4005', '3116'], terms: ['Imperial Mandate', "Rylai's Crystal Scepter"], reason: 'Aporta da\u00f1o aliado y control de movimiento.', reasonEn: 'Adds allied damage and movement control.' },
+      { ids: ['3102', '3157'], terms: ["Banshee's Veil", "Zhonya's Hourglass"], reason: 'Ofrece herramientas activas y pasivas para evitar que corten tu combo.', reasonEn: 'Adds tools to prevent enemies from interrupting your combo.' },
+    ],
+    AP_ASSASSIN: [
+      { ids: ['3157', '3102'], terms: ["Zhonya's Hourglass", "Banshee's Veil"], reason: 'Te da ventanas para sobrevivir al entrar sobre el objetivo.', reasonEn: 'Gives you ways to survive while diving your target.' },
+      { ids: ['3100', '4645'], terms: ['Lich Bane', 'Shadowflame'], reason: 'Mantiene el combo y a\u00f1ade penetraci\u00f3n contra objetivos fr\u00e1giles.', reasonEn: 'Keeps burst while adding penetration against fragile targets.' },
+      { ids: ['3135', '3157'], terms: ['Void Staff', "Zhonya's Hourglass"], reason: 'Combina penetraci\u00f3n con una respuesta para el contraataque.', reasonEn: 'Combines penetration with an answer to retaliation.' },
+    ],
+    TANK: [
+      { ids: ['3190', '3143'], terms: ['Locket of the Iron Solari', "Randuin's Omen"], reason: 'Protege al equipo del da\u00f1o explosivo y de los golpes cr\u00edticos.', reasonEn: 'Protects your team from burst and critical strikes.' },
+      { ids: ['3110', '6662'], terms: ['Frozen Heart', 'Iceborn Gauntlet'], reason: 'Reduce la presi\u00f3n de ataques b\u00e1sicos y limita la movilidad rival.', reasonEn: 'Reduces basic-attack pressure and limits enemy mobility.' },
+      { ids: ['3050', '3109'], terms: ["Zeke's Convergence", "Knight's Vow"], reason: 'Refuerza tus iniciaciones y protege al aliado que m\u00e1s da\u00f1o hace.', reasonEn: 'Improves engages and protects your highest-damage ally.' },
+    ],
+    ENCHANTER: corePoolByClass.ENCHANTER,
+  };
+
+  const damageCorePool = damageCorePoolByClass[myClass];
+  const utilityCorePool = lane === 'SUPPORT' && myClass === 'TANK'
+    ? roleCorePool
+    : lane === 'SUPPORT' && myClass === 'AP_MAGE'
+      ? [
+          { ids: ['3116', '4005'], terms: ["Rylai's Crystal Scepter", 'Imperial Mandate'], reason: 'Prioriza ralentizaciones y activa da\u00f1o aliado manteniendo el perfil de mago.', reasonEn: 'Prioritizes slows and allied damage triggers while keeping a mage profile.' },
+          { ids: ['4005', '3165'], terms: ['Imperial Mandate', 'Morellonomicon'], reason: 'Aporta da\u00f1o compartido y anti-curaci\u00f3n cuando el rival depende de curarse.', reasonEn: 'Adds shared damage and anti-heal when the enemy relies on healing.' },
+          { ids: ['3116', '6653'], terms: ["Rylai's Crystal Scepter", "Liandry's Torment"], reason: 'Combina control de movimiento y da\u00f1o sostenido.', reasonEn: 'Combines movement control and sustained damage.' },
+        ]
+      : utilityCorePoolByClass[myClass];
+
+  let selectedCorePool = buildStyle === 'damage'
+    ? damageCorePool
+    : buildStyle === 'utility'
+      ? utilityCorePool
+      : roleCorePool;
+
+  if (buildStyle === 'defensive') {
+    const defensiveItem = lane === 'SUPPORT' && myClass === 'TANK'
+      ? { ids: ['3190'], terms: ['Locket of the Iron Solari'] }
+      : teamIsHeavyAP
+        ? myClass === 'TANK'
+          ? { ids: ['2504'], terms: ['Kaenic Rookern'] }
+          : myClass === 'AP_MAGE' || myClass === 'AP_ASSASSIN'
+            ? { ids: ['3102'], terms: ["Banshee's Veil"] }
+            : { ids: ['3156'], terms: ['Maw of Malmortius'] }
+        : myClass === 'AP_MAGE' || myClass === 'AP_ASSASSIN'
+          ? { ids: ['3157'], terms: ["Zhonya's Hourglass"] }
+          : myClass === 'TANK' || myClass === 'AD_BRUISER'
+            ? { ids: ['3143', '3110'], terms: ["Randuin's Omen", 'Frozen Heart'] }
+            : { ids: ['3026'], terms: ['Guardian Angel'] };
+    const defensiveEntry = {
+      ...defensiveItem,
+      reason: 'Adelanta una respuesta defensiva adecuada al daño del equipo rival.',
+      reasonEn: 'Prioritizes a defensive response to the enemy team damage.',
+    };
+    selectedCorePool = [roleCorePool[0], defensiveEntry, ...roleCorePool.slice(1)];
+  }
+
+  for (const entry of selectedCorePool) {
     pushUnique(
       coreItems,
       findItem(dataset, entry.ids, entry.terms),
@@ -974,8 +1087,18 @@ export function getTeamCounterBuild(
   const nonAntiHealCounter = antiCounterItems.find(
     (item) => !['3916', '3123', '3076', '3165', '6609'].includes(item.item.id),
   ) ?? antiCounterItems[0];
+  const defensiveCore = buildStyle === 'defensive' ? coreItems[1] : undefined;
 
-  if (nonAntiHealCounter && !orderedUsedIds.has(nonAntiHealCounter.item.id)) {
+  if (defensiveCore && !orderedUsedIds.has(defensiveCore.item.id)) {
+    pushOrderStep(
+      '2.º Ítem defensivo',
+      '2nd Defensive Item',
+      defensiveCore.item,
+      defensiveCore.reasonEs,
+      defensiveCore.reasonEn ?? defensiveCore.reasonEs,
+      true,
+    );
+  } else if (nonAntiHealCounter && !orderedUsedIds.has(nonAntiHealCounter.item.id)) {
     pushOrderStep(
       '2.º Ítem',
       '2nd Item',

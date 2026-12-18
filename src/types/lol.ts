@@ -1,4 +1,5 @@
 export type Lane = 'TOP' | 'JUNGLE' | 'MID' | 'ADC' | 'SUPPORT';
+export type BuildStyle = 'recommended' | 'defensive' | 'damage' | 'utility';
 
 export type ChampionTag =
   | 'Fighter'
