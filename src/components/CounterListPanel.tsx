@@ -37,6 +37,7 @@ export function CounterListPanel({
   onOpenBuildWithCounter,
 }: CounterListPanelProps) {
   const [laneSelection, setLaneSelection] = useState<{ championId: string; lane: Lane | 'ALL' } | null>(null);
+  const [showAnyChampionPicker, setShowAnyChampionPicker] = useState(false);
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
   const [opggData, setOpggData] = useState<OpggCounterData | null>(null);
   const [opggFailedKey, setOpggFailedKey] = useState<string | null>(null);
@@ -322,6 +323,41 @@ export function CounterListPanel({
               </div>
             </article>
           )}
+
+          <section className="soft-tile" style={{ padding: 14, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
+            <div style={{ flex: '1 1 220px' }}>
+              <strong style={{ display: 'block', color: 'var(--ink-primary)', fontSize: '0.88rem' }}>
+                {lang === 'en' ? 'Already picked your champion?' : '¿Ya elegiste tu campeón?'}
+              </strong>
+              <span style={{ color: 'var(--ink-secondary)', fontSize: '0.76rem' }}>
+                {lang === 'en' ? 'Open an item plan for any champion, even if it is not the recommended counter.' : 'Busca tu campeón y consulta su build, aunque no sea el counter recomendado.'}
+              </span>
+            </div>
+            {!showAnyChampionPicker && (
+              <button type="button" className="secondary-pill-btn" onClick={() => setShowAnyChampionPicker(true)}>
+                {lang === 'en' ? 'Choose my champion' : 'Buscar mi campeón'}
+                <ArrowRight size={14} />
+              </button>
+            )}
+            {showAnyChampionPicker && (
+              <div style={{ flex: '1 1 250px', minWidth: 220 }}>
+                <ChampionPicker
+                  label={lang === 'en' ? 'Your champion' : 'Tu campeón'}
+                  placeholder={lang === 'en' ? 'Search any champion…' : 'Busca cualquier campeón…'}
+                  champions={dataset.champions}
+                  selected={null}
+                  lang={lang}
+                  accentColor="mint"
+                  onSelect={(champion) => {
+                    if (!champion) return;
+                    const buildLane = laneFilter === 'ALL' ? inferLanes(champion)[0] ?? recommendationLane : laneFilter;
+                    onOpenBuildWithCounter(champion, enemyChampion, buildLane);
+                    setShowAnyChampionPicker(false);
+                  }}
+                />
+              </div>
+            )}
+          </section>
 
           {remainingCounters.length === 0 ? (
             <div

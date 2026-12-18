@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { AlertTriangle, Compass, Eye, Swords } from 'lucide-react';
 import type { ChampionData } from '../types/lol';
-import { EARLY_FIGHTERS, FARMING_JUNGLERS, getJungleMatchupGamePlan } from '../engine/jungleMatchupPlan';
+import { EARLY_FIGHTERS, FARMING_JUNGLERS } from '../engine/jungleMatchupPlan';
 
 interface JunglePathingGuideProps {
   myChampion: ChampionData;
@@ -36,14 +36,16 @@ const CAMP_LABELS: Record<(typeof KAYN_PATCH_PATH.commonRoute)[number], Bilingua
   krugs: { es: 'Krugs', en: 'Krugs' },
 };
 
-// Camp centres aligned to the visible clearings in the supplied map artwork.
+// Fixed centres of the six blue-side camps in the map image's 1838 × 1149
+// coordinate space. Red-side camps are their diagonal mirror; route order can
+// change, but a marker can only use the anchor assigned to its camp.
 const BLUE_SIDE_CAMPS: Record<(typeof KAYN_PATCH_PATH.commonRoute)[number], [number, number]> = {
-  blue: [500, 600],
-  gromp: [460, 500],
-  wolves: [620, 680],
-  raptors: [875, 715],
-  red: [945, 840],
-  krugs: [735, 805],
+  blue: [608, 769],
+  gromp: [438, 620],
+  wolves: [760, 680],
+  raptors: [738, 500],
+  red: [508, 449],
+  krugs: [388, 349],
 };
 
 export function JunglePathingGuide({ myChampion, enemyJungler, lang }: JunglePathingGuideProps) {
@@ -65,8 +67,6 @@ export function JunglePathingGuide({ myChampion, enemyJungler, lang }: JunglePat
     return reflect ? [1838 - baseX, 1149 - baseY] : [baseX, baseY];
   });
   const routePath = campPoints.map(([x, y], index) => `${index === 0 ? 'M' : 'L'} ${x} ${y}`).join(' ');
-  const gamePlan = getJungleMatchupGamePlan(myChampion, enemyJungler, lang);
-
   const duelVerdict = poppyVsKayn
     ? { es: 'VENTAJA TEMPRANA PARA POPPY, CONDICIONAL', en: 'EARLY EDGE TO POPPY, CONDITIONAL' }
     : earlyAdvantage
@@ -173,17 +173,38 @@ export function JunglePathingGuide({ myChampion, enemyJungler, lang }: JunglePat
         </div>
       ) : null}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 8, marginTop: 12 }}>
+      <div style={{ display: 'grid', gap: 6, marginTop: 12 }} aria-label={isEn ? 'Matchup actions' : 'Decisiones para este matchup'}>
         {[
-          { title: isEn ? 'START' : 'INICIO', text: gamePlan.early, icon: <Eye size={16} /> },
-          { title: isEn ? 'TRACK' : 'SEGUIMIENTO', text: gamePlan.mid, icon: <Compass size={16} /> },
-          { title: isEn ? 'FIGHT OR LEAVE' : 'PELEA O RETÍRATE', text: poppyVsKayn
-            ? (isEn ? 'W ready and lane priority: contest. Otherwise, disengage.' : 'W disponible y prioridad: disputa. Si no, retírate.')
-            : (isEn ? 'Fight only with a clear health, level or numbers edge.' : 'Pelea solo con ventaja clara de vida, nivel o aliados.'), icon: <Swords size={16} /> },
-        ].map((step) => (
-          <div className="soft-tile" key={step.title} style={{ display: 'flex', alignItems: 'flex-start', gap: 9, padding: 11 }}>
-            <span style={{ color: 'var(--accent-violet)', marginTop: 2 }}>{step.icon}</span>
-            <div><strong style={{ display: 'block', fontSize: '0.78rem', color: 'var(--ink-primary)' }}>{step.title}</strong><span style={{ fontSize: '0.76rem', lineHeight: 1.45, color: 'var(--ink-secondary)' }}>{step.text}</span></div>
+          {
+            title: isEn ? 'Before camps spawn' : 'Antes de que aparezcan',
+            text: poppyVsKayn
+              ? (isEn ? 'Ward Kayn’s Blue or Raptors. Start Red.' : 'Pon visión en el Azul o Picuchillos de Kayn. Empieza en Rojo.')
+              : (isEn ? 'Ward an entrance and start on the side that helps your first play.' : 'Vigila una entrada y empieza del lado que acerque tu primera jugada.'),
+            icon: <Eye size={16} />,
+          },
+          {
+            title: isEn ? 'When you spot them' : 'Cuando lo veas',
+            text: poppyVsKayn
+              ? (isEn ? 'Blue start: expect his clear toward Red. Raptors start: watch for a cross to your Blue.' : 'Si empieza Azul, espera que limpie hacia Rojo. Si empieza Picuchillos, vigila el cruce hacia tu Azul.')
+              : (isEn ? 'Use the map route and first camp as clues; keep your nearby camps as the safe option.' : 'Usa la ruta y el primer campamento como pistas; tus campamentos cercanos son la opción segura.'),
+            icon: <Compass size={16} />,
+          },
+          {
+            title: isEn ? 'Fight or leave' : 'Decide si pelear',
+            text: poppyVsKayn
+              ? (isEn ? 'Poppy can stop Q with W. Contest only with W, enough health and lane priority.' : 'Poppy puede cortar la Q con W. Pelea solo con W, vida suficiente y prioridad de línea.')
+              : (isEn ? 'Fight only with a clear health, level or numbers edge.' : 'Pelea solo con ventaja clara de vida, nivel o aliados.'),
+            icon: <Swords size={16} />,
+          },
+        ].map((step, index) => (
+          <div className="soft-tile" key={step.title} style={{ display: 'grid', gridTemplateColumns: '28px minmax(0, 1fr)', alignItems: 'start', gap: 9, padding: '9px 11px' }}>
+            <span aria-hidden="true" style={{ width: 26, height: 26, borderRadius: '50%', display: 'grid', placeItems: 'center', background: 'var(--bg-surface)', color: 'var(--accent-violet)' }}>
+              {index + 1}
+            </span>
+            <div>
+              <strong style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.78rem', color: 'var(--ink-primary)' }}>{step.icon}{step.title}</strong>
+              <span style={{ display: 'block', marginTop: 3, fontSize: '0.76rem', lineHeight: 1.4, color: 'var(--ink-secondary)' }}>{step.text}</span>
+            </div>
           </div>
         ))}
       </div>
