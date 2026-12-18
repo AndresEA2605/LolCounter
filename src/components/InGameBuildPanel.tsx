@@ -1017,13 +1017,6 @@ export function InGameBuildPanel({
 
           {build && (
             <>
-          {myChampion && activeLane === 'JUNGLE' && enemyTeam[0] && (
-            <JunglePathingGuide
-              myChampion={myChampion}
-              enemyJungler={enemyTeam[0]}
-              lang={lang}
-            />
-          )}
           <section className="surface-card" style={{ padding: 16 }}>
             <div style={{ fontWeight: 800, color: 'var(--ink-primary)', marginBottom: 8 }}>
               {lang === 'en' ? 'Choose a build focus' : 'Elige el enfoque de la build'}
@@ -1342,6 +1335,14 @@ export function InGameBuildPanel({
               })}
             </div>
           </section>
+
+          {myChampion && activeLane === 'JUNGLE' && enemyTeam[0] && (
+            <JunglePathingGuide
+              myChampion={myChampion}
+              enemyJungler={enemyTeam[0]}
+              lang={lang}
+            />
+          )}
 
           {/* 2-Column Pastel Gameplan & Matchup Notes */}
           <section className="surface-card" style={{ padding: 20 }}>

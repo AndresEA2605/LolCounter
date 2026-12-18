@@ -21,13 +21,16 @@ type RouteMode = 'safe' | 'steal';
 
 export function JunglePathingGuide({ myChampion, enemyJungler, lang }: JunglePathingGuideProps) {
   const [routeMode, setRouteMode] = useState<RouteMode>('safe');
+  const [side, setSide] = useState<'blue' | 'red'>('blue');
   const isEn = lang === 'en';
   const favoredToInvade = EARLY_FIGHTERS.has(myChampion.id) && SCALING_JUNGLERS.has(enemyJungler.id);
   const avoidInvade = SCALING_JUNGLERS.has(myChampion.id) && EARLY_FIGHTERS.has(enemyJungler.id);
   const canShowSteal = !avoidInvade;
-  const route = routeMode === 'safe'
-    ? 'M 117 158 C 156 157 169 118 205 121 S 257 166 298 151 S 337 112 373 109 S 423 140 454 123 S 487 93 520 91'
-    : 'M 117 158 C 180 164 214 188 263 168 S 351 129 399 106 S 474 81 551 47';
+  const basePoints = routeMode === 'safe'
+    ? [[790, 875], [680, 790], [610, 680], [720, 600], [850, 570], [960, 620]]
+    : [[790, 875], [860, 760], [980, 640], [1110, 520], [1250, 405], [1110, 520]];
+  const points = basePoints.map(([x, y]) => side === 'blue' ? [x, y] : [1838 - x, 1149 - y]);
+  const route = points.map(([x, y], index) => `${index === 0 ? 'M' : 'L'} ${x} ${y}`).join(' ');
 
   return (
     <section className="surface-card" style={{ padding: 20 }} aria-labelledby="jungle-pathing-title">
@@ -45,7 +48,8 @@ export function JunglePathingGuide({ myChampion, enemyJungler, lang }: JunglePat
         </div>
       </div>
 
-      <div className="filter-pills-row" role="group" aria-label={isEn ? 'Jungle route type' : 'Tipo de ruta de jungla'} style={{ margin: '12px 0' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8, margin: '12px 0' }}>
+      <div className="filter-pills-row" role="group" aria-label={isEn ? 'Jungle route type' : 'Tipo de ruta de jungla'}>
         <button type="button" className={`filter-pill ${routeMode === 'safe' ? 'active' : ''}`} aria-pressed={routeMode === 'safe'} onClick={() => setRouteMode('safe')}>
           {isEn ? 'Safe clear' : 'Ruta segura'}
         </button>
@@ -53,29 +57,27 @@ export function JunglePathingGuide({ myChampion, enemyJungler, lang }: JunglePat
           {isEn ? 'Conditional invade' : 'Robo condicional'}
         </button>
       </div>
+      <div className="filter-pills-row" role="group" aria-label={isEn ? 'Your side of the map' : 'Tu lado del mapa'}>
+        <button type="button" className={`filter-pill ${side === 'blue' ? 'active' : ''}`} aria-pressed={side === 'blue'} onClick={() => setSide('blue')}>{isEn ? 'Blue side' : 'Lado azul'}</button>
+        <button type="button" className={`filter-pill ${side === 'red' ? 'active' : ''}`} aria-pressed={side === 'red'} onClick={() => setSide('red')}>{isEn ? 'Red side' : 'Lado rojo'}</button>
+      </div>
+      </div>
 
-      <div style={{ overflow: 'hidden', border: '1px solid var(--border-subtle)', borderRadius: 14, background: 'linear-gradient(145deg, #122b35, #18202f 56%, #30243a)' }}>
-        <svg viewBox="0 0 700 230" role="img" aria-label={isEn ? 'Schematic jungle route map' : 'Mapa esquemático de la ruta de jungla'} style={{ display: 'block', width: '100%', minHeight: 150 }}>
-          <path d="M0 194 149 0M212 230 418 0M499 230 700 36" stroke="rgba(145,190,170,.12)" strokeWidth="30" />
-          <path d="M-20 176 226 230M280 0 378 230M486 0 700 92" stroke="rgba(102,175,192,.2)" strokeWidth="17" />
-          <path d="M-20 176 226 230M280 0 378 230M486 0 700 92" stroke="rgba(184,219,213,.2)" strokeWidth="2" strokeDasharray="5 7" />
-          <path d={route} fill="none" stroke={routeMode === 'safe' ? '#45d3a0' : '#f7b955'} strokeWidth="7" strokeLinecap="round" strokeDasharray={routeMode === 'safe' ? undefined : '12 9'} />
-          {[
-            { x: 117, y: 158, label: isEn ? 'START' : 'INICIO', color: '#7c6cff' },
-            { x: 205, y: 121, label: isEn ? 'CAMP' : 'CAMP', color: '#45d3a0' },
-            { x: 298, y: 151, label: isEn ? 'CAMP' : 'CAMP', color: '#45d3a0' },
-            { x: 373, y: 109, label: isEn ? 'BUFF' : 'BUFF', color: '#e05e58' },
-            { x: 454, y: 123, label: isEn ? 'RIVER' : 'RÍO', color: '#56c7dc' },
-            { x: routeMode === 'safe' ? 520 : 551, y: routeMode === 'safe' ? 91 : 47, label: routeMode === 'safe' ? (isEn ? 'GANK' : 'GANK') : (isEn ? 'ENEMY CAMP' : 'CAMP. RIVAL'), color: routeMode === 'safe' ? '#7c6cff' : '#f7b955' },
-          ].map((node, index) => (
-            <g key={`${node.label}-${index}`}>
-              <circle cx={node.x} cy={node.y} r="15" fill="#151927" stroke={node.color} strokeWidth="4" />
-              <text x={node.x} y={node.y + 31} textAnchor="middle" fill="#f2f3f7" fontSize="10" fontWeight="800">{node.label}</text>
+      <div style={{ position: 'relative', overflow: 'hidden', border: '1px solid var(--border-subtle)', borderRadius: 14, background: '#101820', aspectRatio: '1838 / 1149' }}>
+        <img src="/summoners-rift-pathing.webp" alt={isEn ? "Summoner's Rift map" : 'Mapa de la Grieta del Invocador'} style={{ display: 'block', width: '100%', height: '100%', objectFit: 'cover' }} />
+        <svg viewBox="0 0 1838 1149" role="img" aria-label={isEn ? `${routeMode === 'safe' ? 'Safe clear' : 'Conditional invade'} route from ${side} side` : `Ruta ${routeMode === 'safe' ? 'segura' : 'de invasión condicional'} desde el lado ${side === 'blue' ? 'azul' : 'rojo'}`} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}>
+          <path d={route} fill="none" stroke={routeMode === 'safe' ? '#42efaa' : '#ffc45c'} strokeWidth="17" strokeLinecap="round" strokeLinejoin="round" strokeDasharray={routeMode === 'safe' ? undefined : '28 18'} opacity="0.95" />
+          {points.map(([x, y], index) => (
+            <g key={`${x}-${y}-${index}`}>
+              <circle cx={x} cy={y} r="26" fill="#151927" stroke={routeMode === 'safe' ? '#42efaa' : '#ffc45c'} strokeWidth="8" />
+              <text x={x} y={y + 9} textAnchor="middle" fill="#fff" fontSize="26" fontWeight="900">{index + 1}</text>
             </g>
           ))}
-          <text x="18" y="24" fill="#b6bed2" fontSize="11" fontWeight="700">{isEn ? 'YOUR SIDE' : 'TU LADO'}</text>
-          <text x="564" y="212" fill="#b6bed2" fontSize="11" fontWeight="700">{isEn ? 'ENEMY SIDE' : 'LADO RIVAL'}</text>
         </svg>
+      </div>
+      <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', marginTop: 8, fontSize: '0.72rem', color: 'var(--ink-secondary)' }}>
+        <span><strong style={{ color: routeMode === 'safe' ? '#42efaa' : '#ffc45c' }}>●</strong> {routeMode === 'safe' ? (isEn ? 'Suggested route' : 'Ruta sugerida') : (isEn ? 'Optional invade route' : 'Ruta de invasión opcional')}</span>
+        <span>{isEn ? 'Numbers show the route order; adjust the start to your actual first camp.' : 'Los números marcan el orden; ajusta el inicio al campamento donde aparezcas.'}</span>
       </div>
 
       <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start', marginTop: 12, padding: 12, borderRadius: 12, background: 'var(--bg-soft)' }}>
