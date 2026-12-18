@@ -1,5 +1,6 @@
 export type Lane = 'TOP' | 'JUNGLE' | 'MID' | 'ADC' | 'SUPPORT';
 export type BuildStyle = 'recommended' | 'defensive' | 'damage' | 'utility';
+export type KaynForm = 'rhaast' | 'shadow-assassin';
 
 export type ChampionTag =
   | 'Fighter'

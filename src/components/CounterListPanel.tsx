@@ -16,7 +16,7 @@ interface CounterListPanelProps {
   showGuides: boolean;
   enemyChampion: ChampionData | null;
   onSelectEnemy: (champ: ChampionData | null) => void;
-  onOpenBuildWithCounter: (myChamp: ChampionData, enemyChamp: ChampionData) => void;
+  onOpenBuildWithCounter: (myChamp: ChampionData, enemyChamp: ChampionData, lane?: Lane) => void;
 }
 
 const LANE_OPTIONS: Array<{ value: Lane | 'ALL'; label: string }> = [
@@ -309,7 +309,7 @@ export function CounterListPanel({
               <button
                 type="button"
                 className="primary-pill-btn"
-                onClick={() => onOpenBuildWithCounter(recommendedPick.champion, enemyChampion)}
+                onClick={() => onOpenBuildWithCounter(recommendedPick.champion, enemyChampion, recommendationLane)}
                 style={{ minHeight: 44, padding: '10px 16px', fontWeight: 800, whiteSpace: 'nowrap' }}
               >
                 {lang === 'en' ? 'Recommended answer' : 'Ver respuesta'}
@@ -602,7 +602,11 @@ export function CounterListPanel({
                     <button
                       type="button"
                       className="secondary-pill-btn"
-                      onClick={() => onOpenBuildWithCounter(pick.champion, enemyChampion)}
+                      onClick={() => onOpenBuildWithCounter(
+                        pick.champion,
+                        enemyChampion,
+                        laneFilter === 'ALL' ? pick.lanes[0] : laneFilter,
+                      )}
                     >
                       <span>{t.viewCounterBuild}</span>
                       <ArrowRight size={14} />

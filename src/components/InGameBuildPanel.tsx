@@ -12,7 +12,7 @@ import {
 import { getTeamCounterBuild, inferLanes } from '../engine/counterEngine';
 import { getUiText, type Lang } from '../i18n/translations';
 import { normalizeSearchText } from '../services/ddragon';
-import type { BuildStyle, ChampionData, Lane, PatchDataset } from '../types/lol';
+import type { BuildStyle, ChampionData, KaynForm, Lane, PatchDataset } from '../types/lol';
 import { buildOpggMatchupUrl, championToOpggSlug, fetchOpggBuild, type OpggBuildData, type OpggCoreBuild } from '../services/opgg';
 import { localizeText } from '../i18n/localize';
 import { GuideBubble } from './GuideBubble';
@@ -22,6 +22,8 @@ interface InGameBuildPanelProps {
   lang: Lang;
   showGuides: boolean;
   myChampion: ChampionData | null;
+  preferredLane: { championId: string; lane: Lane } | null;
+  onChangePreferredLane: (championId: string, lane: Lane) => void;
   enemyTeam: ChampionData[];
   onSelectMyChampion: (champ: ChampionData | null) => void;
   onChangeEnemyTeam: (team: ChampionData[]) => void;
@@ -80,6 +82,8 @@ export function InGameBuildPanel({
   lang,
   showGuides,
   myChampion,
+  preferredLane,
+  onChangePreferredLane,
   enemyTeam,
   onSelectMyChampion,
   onChangeEnemyTeam,
@@ -98,19 +102,21 @@ export function InGameBuildPanel({
   );
   const [gridQuery, setGridQuery] = useState('');
   const [buildStyle, setBuildStyle] = useState<BuildStyle>('recommended');
-  const [laneChoice, setLaneChoice] = useState<{ championId: string; lane: Lane } | null>(null);
-
+  const [kaynFormChoice, setKaynFormChoice] = useState<{ championId: string; form: KaynForm } | null>(null);
+  const kaynForm = myChampion?.id === 'Kayn' && kaynFormChoice?.championId === 'Kayn'
+    ? kaynFormChoice.form
+    : null;
   const activeLane = myChampion
-    ? laneChoice?.championId === myChampion.id
-      ? laneChoice.lane
+    ? preferredLane?.championId === myChampion.id
+      ? preferredLane.lane
       : inferLanes(myChampion)[0] ?? 'MID'
     : 'MID';
 
   const teamAnalysis = useMemo(() => {
     if (enemyTeam.length === 0) return null;
     // Compute team damage & threats even before myChampion is chosen
-    return getTeamCounterBuild(myChampion ?? enemyTeam[0], enemyTeam, dataset, activeLane, buildStyle);
-  }, [myChampion, enemyTeam, dataset, activeLane, buildStyle]);
+    return getTeamCounterBuild(myChampion ?? enemyTeam[0], enemyTeam, dataset, activeLane, buildStyle, kaynForm ?? 'rhaast');
+  }, [myChampion, enemyTeam, dataset, activeLane, buildStyle, kaynForm]);
 
   const activeOpggBuild = myChampion && opggBuild &&
     opggBuild?.championSlug === championToOpggSlug(myChampion.nameEn) &&
@@ -119,10 +125,10 @@ export function InGameBuildPanel({
       : null;
 
   const selectedOpggCoreBuild = useMemo(
-    () => activeOpggBuild && teamAnalysis
+    () => activeOpggBuild && teamAnalysis && myChampion?.id !== 'Kayn'
       ? chooseOpggCoreBuild(activeOpggBuild, buildStyle, dataset, teamAnalysis.teamDamageProfile)
       : null,
-    [activeOpggBuild, teamAnalysis, buildStyle, dataset],
+    [activeOpggBuild, teamAnalysis, buildStyle, dataset, myChampion],
   );
 
   const buildStyleDescription: Record<BuildStyle, string> = {
@@ -142,6 +148,7 @@ export function InGameBuildPanel({
 
   const build = useMemo(() => {
     if (!myChampion || enemyTeam.length === 0) return null;
+    if (myChampion.id === 'Kayn' && !kaynForm) return null;
     if (!teamAnalysis) return null;
     if (!activeOpggBuild) return teamAnalysis;
 
@@ -231,7 +238,8 @@ export function InGameBuildPanel({
       coreItems: opggCoreItems.length > 0 ? opggCoreItems : teamAnalysis.coreItems,
       orderedBuild: uniqueSteps,
     };
-  }, [myChampion, enemyTeam.length, teamAnalysis, activeOpggBuild, selectedOpggCoreBuild, dataset, lang, activeLane]);
+  }, [myChampion, enemyTeam.length, teamAnalysis, activeOpggBuild, selectedOpggCoreBuild, dataset, lang, activeLane, kaynForm]);
+  const hasPositionSpecificStats = Boolean(activeOpggBuild && selectedOpggCoreBuild);
 
   const opggMatchupUrl = useMemo(() => {
     if (!myChampion) return null;
@@ -442,7 +450,7 @@ export function InGameBuildPanel({
               <select
                 aria-label={lang === 'en' ? 'Your position' : 'Tu posición'}
                 value={activeLane}
-                onChange={(event) => setLaneChoice({ championId: myChampion.id, lane: event.target.value as Lane })}
+                onChange={(event) => onChangePreferredLane(myChampion.id, event.target.value as Lane)}
                 style={{
                   minWidth: 135,
                   padding: '7px 10px',
@@ -550,7 +558,9 @@ export function InGameBuildPanel({
                             color: 'var(--accent-violet)',
                           }}
                         >
-                          {t.laneLabel}
+                          {activeLane === 'JUNGLE'
+                            ? lang === 'en' ? 'Jungle matchup' : 'Rival de jungla'
+                            : t.laneLabel}
                         </span>
                       )}
                       <button
@@ -594,8 +604,12 @@ export function InGameBuildPanel({
                   ? 'Step 1: Tap your champion in the grid below'
                   : 'Paso 1: Toca tu campeón en la cuadrícula'
                 : lang === 'en'
-                  ? 'Step 2: Tap your lane opponent first (up to 5 enemies)'
-                  : 'Paso 2: Toca primero a tu rival de línea (hasta 5 enemigos)'
+                  ? activeLane === 'JUNGLE'
+                    ? 'Step 2: Add your jungle matchup first, then the rest of the enemy team'
+                    : 'Step 2: Tap your lane opponent first (up to 5 enemies)'
+                  : activeLane === 'JUNGLE'
+                    ? 'Paso 2: Elige primero a tu rival de jungla y luego al resto del equipo enemigo'
+                    : 'Paso 2: Toca primero a tu rival de l\u00ednea (hasta 5 enemigos)'
             }
           />
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
@@ -960,12 +974,45 @@ export function InGameBuildPanel({
                   fontWeight: 700,
                 }}
               >
-                {lang === 'en'
-                  ? 'Select "Your champion" above to generate your exact 6-item counter build against this team.'
-                  : 'Elige "Tu campeón" arriba para generar tu build exacta de 6 objetos contra este equipo.'}
+                {myChampion?.id === 'Kayn' && !kaynForm
+                  ? (lang === 'en'
+                    ? 'Choose Kayn’s form below. Red and Blue Kayn need different item paths.'
+                    : 'Elige abajo la forma de Kayn. Kayn Rojo y Azul necesitan rutas distintas.')
+                  : (lang === 'en'
+                    ? 'Select "Your champion" above to generate a role-aware item plan against this team.'
+                    : 'Elige "Tu campe\u00f3n" arriba para generar un plan de objetos seg\u00fan tu posici\u00f3n y este equipo.')}
               </div>
             )}
           </section>
+
+          {myChampion?.id === 'Kayn' && (
+            <section className="surface-card" style={{ padding: 16 }}>
+              <div style={{ fontWeight: 800, color: 'var(--ink-primary)', marginBottom: 8 }}>
+                {lang === 'en' ? 'Which Kayn form are you building?' : '¿Qu\u00e9 forma de Kayn vas a jugar?'}
+              </div>
+              <div className="filter-pills-row" role="group" aria-label={lang === 'en' ? 'Kayn form' : 'Forma de Kayn'}>
+                {([
+                  { value: 'rhaast', es: 'Kayn Rojo · Rhaast', en: 'Red Kayn · Rhaast' },
+                  { value: 'shadow-assassin', es: 'Kayn Azul · Asesino Sombrío', en: 'Blue Kayn · Shadow Assassin' },
+                ] as const).map((option) => (
+                  <button
+                    key={option.value}
+                    type="button"
+                    className={`filter-pill ${kaynForm === option.value ? 'active' : ''}`}
+                    aria-pressed={kaynForm === option.value}
+                    onClick={() => setKaynFormChoice({ championId: 'Kayn', form: option.value })}
+                  >
+                    {lang === 'en' ? option.en : option.es}
+                  </button>
+                ))}
+              </div>
+              <p style={{ margin: '8px 0 0', fontSize: '0.76rem', color: 'var(--ink-secondary)' }}>
+                {lang === 'en'
+                  ? 'The form changes Kayn’s role in fights and his core items.'
+                  : 'La forma cambia el papel de Kayn en las peleas y sus objetos principales.'}
+              </p>
+            </section>
+          )}
 
           {build && (
             <>
@@ -1017,13 +1064,17 @@ export function InGameBuildPanel({
                 <div>
                   <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 800, color: 'var(--ink-primary)' }}>
                     {lang === 'en'
-                      ? `Exact Purchase Order (vs ${build.enemyChampion.nameEn})`
-                      : `Orden de Compra Exacto (vs ${build.enemyChampion.nameEs})`}
+                      ? `${hasPositionSpecificStats ? 'OP.GG purchase order' : 'Suggested purchase route'} (vs ${build.enemyChampion.nameEn})`
+                      : `${hasPositionSpecificStats ? 'Orden de compra de OP.GG' : 'Ruta de compra sugerida'} (vs ${build.enemyChampion.nameEs})`}
                   </h3>
                   <div style={{ fontSize: '0.78rem', color: 'var(--ink-secondary)' }}>
-                    {lang === 'en'
-                      ? 'Buy these items in this exact order for this matchup'
-                      : 'Compra estos objetos en este orden exacto para este matchup'}
+                    {hasPositionSpecificStats
+                      ? (lang === 'en'
+                        ? 'Based on the selected champion, position and available OP.GG sample.'
+                        : 'Basada en el campe\u00f3n, la posici\u00f3n y la muestra disponible de OP.GG.')
+                      : (lang === 'en'
+                        ? 'Local role and champion archetype suggestion; adjust it to the game.'
+                        : 'Sugerencia local por posici\u00f3n y arquetipo; aj\u00fastala a la partida.')}
                   </div>
                 </div>
               </div>

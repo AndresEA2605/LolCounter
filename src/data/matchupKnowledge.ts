@@ -34,7 +34,7 @@ export const CHAMPION_LANE_MAP: Record<string, Lane[]> = {
   Jax: ['TOP', 'JUNGLE'],
   Jayce: ['TOP', 'MID'],
   KSante: ['TOP'],
-  Kayle: ['TOP'],
+  Kayle: ['TOP', 'MID'],
   Kennen: ['TOP'],
   Kled: ['TOP'],
   Malphite: ['TOP', 'SUPPORT'],

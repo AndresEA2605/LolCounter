@@ -5,7 +5,7 @@ import { DynamicSplashBackground } from './components/DynamicSplashBackground';
 import { InGameBuildPanel } from './components/InGameBuildPanel';
 import { formatRelativeTime, getUiText, type Lang } from './i18n/translations';
 import { usePatchDataset } from './hooks/usePatchDataset';
-import type { ChampionData } from './types/lol';
+import type { ChampionData, Lane } from './types/lol';
 
 type ActiveTab = 'counters' | 'build';
 type ThemeMode = 'light' | 'dark';
@@ -80,6 +80,7 @@ export function App() {
   const [enemyChampion, setEnemyChampion] = useState<ChampionData | null>(null);
   const [enemyTeam, setEnemyTeam] = useState<ChampionData[]>([]);
   const [myChampion, setMyChampion] = useState<ChampionData | null>(null);
+  const [preferredBuildLane, setPreferredBuildLane] = useState<{ championId: string; lane: Lane } | null>(null);
 
   const t = getUiText(lang);
 
@@ -148,8 +149,9 @@ export function App() {
     };
   }, [dataset, checkForUpdates]);
 
-  const handleOpenBuildWithCounter = (myChamp: ChampionData, enemyChamp: ChampionData) => {
+  const handleOpenBuildWithCounter = (myChamp: ChampionData, enemyChamp: ChampionData, lane?: Lane) => {
     setMyChampion(myChamp);
+    setPreferredBuildLane(lane ? { championId: myChamp.id, lane } : null);
     if (enemyChamp.id === myChamp.id) {
       setEnemyChampion(null);
       setEnemyTeam([]);
@@ -552,6 +554,8 @@ export function App() {
           lang={lang}
           showGuides={showGuides}
           myChampion={myChampion}
+          preferredLane={preferredBuildLane}
+          onChangePreferredLane={(championId, lane) => setPreferredBuildLane({ championId, lane })}
           enemyTeam={enemyTeam}
           onSelectMyChampion={(champ) => {
             setMyChampion(champ);

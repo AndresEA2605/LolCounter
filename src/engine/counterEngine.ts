@@ -6,6 +6,7 @@ import type {
   ChampionData,
   CounterBuildResult,
   CounterPick,
+  KaynForm,
   ItemData,
   Lane,
   LaneThreatProfile,
@@ -364,10 +365,39 @@ const ENCHANTER_SUPPORT_IDS = new Set([
   'Seraphine', 'Sona', 'Soraka', 'Yuumi', 'Zilean',
 ]);
 
-function classifyMyChampion(champ: ChampionData, lane: Lane): BuildClass {
+const KAYN_CORE_POOLS: Record<KaynForm, CorePoolEntry[]> = {
+  rhaast: [
+    { ids: ['6699'], terms: ['Voltaic Cyclosword'], reason: 'Da\u00f1o y movilidad para sus entradas prolongadas.', reasonEn: 'Damage and mobility for extended engages.' },
+    { ids: ['3071'], terms: ['Black Cleaver'], reason: 'Vida y penetraci\u00f3n de armadura para sus peleas largas.', reasonEn: 'Health and armor penetration for extended fights.' },
+    { ids: ['6333'], terms: ["Death's Dance"], reason: 'Resistencia para sostenerse en medio del combate.', reasonEn: 'Durability to stay in the middle of combat.' },
+  ],
+  'shadow-assassin': [
+    { ids: ['6699'], terms: ['Voltaic Cyclosword'], reason: 'Letalidad y da\u00f1o de explosi\u00f3n para eliminar objetivos fr\u00e1giles.', reasonEn: 'Lethality and burst to eliminate fragile targets.' },
+    { ids: ['6697'], terms: ['Hubris'], reason: 'Potencia el snowball al conseguir eliminaciones.', reasonEn: 'Builds snowball power after takedowns.' },
+    { ids: ['6696'], terms: ['Axiom Arc'], reason: 'Recupera antes la definitiva para encadenar asesinatos.', reasonEn: 'Reduces ultimate cooldown to chain takedowns.' },
+  ],
+};
+
+const GWEN_CORE_POOL: CorePoolEntry[] = [
+  { ids: ['2510'], terms: ['Dusk and Dawn'], reason: 'N\u00facleo de ataques potenciados para sus intercambios cuerpo a cuerpo.', reasonEn: 'Empowered-attack core for close-range trades.' },
+  { ids: ['4645'], terms: ['Shadowflame'], reason: 'Aumenta su da\u00f1o m\u00e1gico contra campeones.', reasonEn: 'Raises her magic damage against champions.' },
+  { ids: ['3089'], terms: ["Rabadon's Deathcap"], reason: 'Escala su poder de habilidad para el da\u00f1o de sus tijeras y definitiva.', reasonEn: 'Scales ability power for her snips and ultimate.' },
+];
+
+const IVERN_CORE_POOL: CorePoolEntry[] = [
+  { ids: ['3107'], terms: ['Redemption'], reason: 'Curaci\u00f3n global para apoyar peleas y objetivos desde jungla.', reasonEn: 'Global healing to support fights and objectives from jungle.' },
+  { ids: ['6617'], terms: ['Moonstone Renewer'], reason: 'Amplifica los escudos y curaciones que reparte al equipo.', reasonEn: 'Amplifies the shields and healing he shares with the team.' },
+  { ids: ['3504'], terms: ['Ardent Censer'], reason: 'Potencia los ataques de los aliados que reciben sus escudos.', reasonEn: 'Empowers allies who receive his shields.' },
+];
+
+function classifyMyChampion(champ: ChampionData, lane: Lane, kaynForm: KaynForm = 'rhaast'): BuildClass {
   const tags = champ.tags;
   const isAP = champ.info.magic > champ.info.attack;
 
+  if (champ.id === 'Kayn') return kaynForm === 'shadow-assassin' ? 'AD_ASSASSIN' : 'AD_BRUISER';
+  if (champ.id === 'Ivern') return 'ENCHANTER';
+  if (['Viego', 'XinZhao', 'Vi'].includes(champ.id)) return 'AD_BRUISER';
+  if (['Yasuo', 'Yone', 'Tryndamere'].includes(champ.id)) return 'CRIT_MARKSMAN';
   if (lane === 'SUPPORT' && ENCHANTER_SUPPORT_IDS.has(champ.id)) return 'ENCHANTER';
   if (tags.includes('Marksman')) return 'CRIT_MARKSMAN';
   if (tags.includes('Tank') && !tags.includes('Fighter')) return 'TANK';
@@ -414,10 +444,11 @@ export function getTeamCounterBuild(
   dataset: PatchDataset,
   lane: Lane = inferLanes(myChamp)[0] ?? 'MID',
   buildStyle: BuildStyle = 'recommended',
+  kaynForm: KaynForm = 'rhaast',
 ): CounterBuildResult {
   const validEnemies = enemies.length > 0 ? enemies : [myChamp];
   const primaryEnemy = validEnemies[0];
-  const myClass = classifyMyChampion(myChamp, lane);
+  const myClass = classifyMyChampion(myChamp, lane, kaynForm);
 
   let apWeight = 0;
   let adWeight = 0;
@@ -771,7 +802,13 @@ export function getTeamCounterBuild(
               reasonEn: 'Adds control and helps maintain your poke damage.',
             },
           ]
-        : corePoolByClass[myClass];
+        : myChamp.id === 'Kayn'
+          ? KAYN_CORE_POOLS[kaynForm]
+          : myChamp.id === 'Gwen'
+            ? GWEN_CORE_POOL
+            : myChamp.id === 'Ivern'
+              ? IVERN_CORE_POOL
+              : corePoolByClass[myClass];
 
   const damageCorePoolByClass: Record<BuildClass, CorePoolEntry[]> = {
     AD_BRUISER: [
@@ -841,7 +878,11 @@ export function getTeamCounterBuild(
     ENCHANTER: corePoolByClass.ENCHANTER,
   };
 
-  const damageCorePool = damageCorePoolByClass[myClass];
+  const damageCorePool = myChamp.id === 'Kayn'
+    ? KAYN_CORE_POOLS[kaynForm]
+    : myChamp.id === 'Gwen'
+      ? [GWEN_CORE_POOL[1], GWEN_CORE_POOL[2], GWEN_CORE_POOL[0]]
+      : damageCorePoolByClass[myClass];
   const utilityCorePool = lane === 'SUPPORT' && myClass === 'TANK'
     ? roleCorePool
     : lane === 'SUPPORT' && myClass === 'AP_MAGE'
@@ -850,7 +891,17 @@ export function getTeamCounterBuild(
           { ids: ['4005', '3165'], terms: ['Imperial Mandate', 'Morellonomicon'], reason: 'Aporta da\u00f1o compartido y anti-curaci\u00f3n cuando el rival depende de curarse.', reasonEn: 'Adds shared damage and anti-heal when the enemy relies on healing.' },
           { ids: ['3116', '6653'], terms: ["Rylai's Crystal Scepter", "Liandry's Torment"], reason: 'Combina control de movimiento y da\u00f1o sostenido.', reasonEn: 'Combines movement control and sustained damage.' },
         ]
-      : utilityCorePoolByClass[myClass];
+      : myChamp.id === 'Kayn'
+        ? KAYN_CORE_POOLS[kaynForm]
+        : myChamp.id === 'Gwen'
+          ? [
+              { ids: ['3157'], terms: ["Zhonya's Hourglass"], reason: 'Estasis para sobrevivir al entrar en peleas.', reasonEn: 'Stasis to survive teamfight engages.' },
+              { ids: ['4633'], terms: ['Riftmaker'], reason: 'Vida y poder para sostener sus peleas prolongadas.', reasonEn: 'Health and power for extended fights.' },
+              { ids: ['3135'], terms: ['Void Staff'], reason: 'Penetraci\u00f3n para seguir da\u00f1ando a objetivos resistentes.', reasonEn: 'Penetration to keep damaging durable targets.' },
+            ]
+          : myChamp.id === 'Ivern'
+            ? IVERN_CORE_POOL
+            : utilityCorePoolByClass[myClass];
 
   let selectedCorePool = buildStyle === 'damage'
     ? damageCorePool
@@ -968,7 +1019,9 @@ export function getTeamCounterBuild(
           ['jungle companion', 'compañero de jungla'],
           1,
         )
-      : lane === 'SUPPORT' || myClass === 'ENCHANTER'
+      // The support quest item is selected by position, never by champion
+      // archetype: enchanters such as Ivern can also be played in jungle.
+      : lane === 'SUPPORT'
         ? findItem(dataset, ['3865'], ['World Atlas', 'Atlas Mundial'], 350)
       : enemyPokes && (myClass === 'AD_BRUISER' || myClass === 'TANK' || myClass === 'AD_ASSASSIN' || myClass === 'AP_ASSASSIN')
         ? findItem(dataset, ['1054'], ["Doran's Shield", 'Escudo de Doran'], 350)
