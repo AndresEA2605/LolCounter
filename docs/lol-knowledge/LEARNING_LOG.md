@@ -27,8 +27,8 @@ Append a short entry here whenever a user prompt produces reusable LoL knowledge
 ## 2026-12-18 — Lock jungle camp markers to camp anchors
 
 - **Prompt / correction:** Kayn's enemy-side route still placed markers in the wrong areas. The user asked for each point to represent only its named camp and never drift when route/side controls change.
-- **Change:** Replaced the previous approximate coordinates with six named, fixed camp-centre anchors in the map artwork's coordinate space. The route now selects those anchors by camp ID; team-side mirroring only reflects the fixed positions.
-- **Validation needed:** Visually verify all six anchors on both halves against an in-game terrain/minimap reference. The positions are curated map coordinates, not live map/camp detection.
+- **Regression / correction:** A later coordinate rewrite moved every camp and made both route views wrong. It was reverted to the previously corrected anchors: Blue [500,600], Gromp [460,500], Wolves [620,680], Raptors [875,715], Red [945,840], Krugs [735,805].
+- **Validation needed:** Keep these known corrections and verify them against the supplied art before changing more points. The positions are fixed artwork coordinates, not live camp detection.
 - **Rule:** Store map positions per camp, never per step number. A path changes ordering and connecting lines only; it must not redefine where a camp is.
 
 ## 2026-12-18 — Make matchup advice usable after champion select

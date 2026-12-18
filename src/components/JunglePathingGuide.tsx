@@ -40,12 +40,12 @@ const CAMP_LABELS: Record<(typeof KAYN_PATCH_PATH.commonRoute)[number], Bilingua
 // coordinate space. Red-side camps are their diagonal mirror; route order can
 // change, but a marker can only use the anchor assigned to its camp.
 const BLUE_SIDE_CAMPS: Record<(typeof KAYN_PATCH_PATH.commonRoute)[number], [number, number]> = {
-  blue: [608, 769],
-  gromp: [438, 620],
-  wolves: [760, 680],
-  raptors: [738, 500],
-  red: [508, 449],
-  krugs: [388, 349],
+  blue: [500, 600],
+  gromp: [460, 500],
+  wolves: [620, 680],
+  raptors: [875, 715],
+  red: [945, 840],
+  krugs: [735, 805],
 };
 
 export function JunglePathingGuide({ myChampion, enemyJungler, lang }: JunglePathingGuideProps) {
