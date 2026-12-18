@@ -2,7 +2,7 @@
 
 | Topic | Scope | Current confidence | Key open issue |
 | --- | --- | --- | --- |
-| [Jungle matchups and pathing](systems/jungle-matchups.md) | Poppy vs Kayn, early duel, camp steals, first clears, reading enemy starts | Kayn route: Observed, patch 16.24. Poppy vs Kayn ability interaction: Verified by OP.GG champion tip. Isolated duel outcome: Unknown. | Build reliable per-matchup duel and path data; never turn archetype into a certain win prediction. |
+| [Jungle matchups and pathing](systems/jungle-matchups.md) | Poppy vs Kayn, early duel, camp steals, first clears, reading enemy starts, route-map anchors | Kayn route: Observed, patch 16.24. Poppy vs Kayn ability interaction: Verified by OP.GG champion tip. Isolated duel outcome: Unknown. New map anchors: user-supplied estimate, not verified. | Verify the six per-side camp anchors; build reliable per-matchup duel and path data; never turn archetype into a certain win prediction. |
 | [Builds and roles](systems/builds-and-roles.md) | Position transfer, starts, champion-specific items, build variants | Role-sensitive logic is implemented; item pools still need broader champion and patch review. | Validate each champion-role-style combination against current data and samples. |
 | [Patch 16.24.1](patches/16.24.1.md) | App's Data Dragon snapshot and related third-party patch data | Data Dragon integrity is audited in the repository; meta/path samples are separate. | Reconcile app patch label with third-party patch labels and refresh before each patch release. |
 | [Research backlog](RESEARCH_BACKLOG.md) | Prioritized research and data quality work | Open | Address duel evidence, path coverage, map calibration, and dynamic plan generation. |

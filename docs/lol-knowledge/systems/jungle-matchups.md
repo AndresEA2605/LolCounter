@@ -23,6 +23,13 @@
 - The own route shown for Poppy is a general six-camp template, not a verified Poppy path sample for patch 16.24. The UI must keep this caveat visible.
 - A leash clue helps identify an opening but is not conclusive: players can start alone or use a non-standard start. Ward/vision confirmation outranks prediction.
 
+### Route map coordinates
+
+| Claim | Label | What the source supports |
+| --- | --- | --- |
+| The app's pathing image is the user-supplied 1280 × 1103 map. | User-supplied asset | Replaced the previous 1838 × 1149 asset; overlay dimensions and marker scale follow the new image. |
+| Blue side: Blue (450,450), Gromp (585,300), Wolves (550,500), Raptors (650,640), Red (520,750), Krugs (410,570). Red side: Blue (850,520), Gromp (1025,450), Wolves (900,400), Raptors (760,320), Red (950,600), Krugs (1010,700). | User estimate, not verified | Approximate pixel centers given by the user for the new image. Store them per camp and per side; route order must not move them. Do not mirror one side to invent the other. |
+
 ## General rules for jungle advice
 
 1. Separate **route frequency**, **full-game matchup win rate**, and **isolated duel outcome**. They answer different questions.

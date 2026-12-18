@@ -11,6 +11,8 @@ interface JunglePathingGuideProps {
 
 type Bilingual = { es: string; en: string };
 type MapView = 'mine' | 'enemy';
+type MapSide = 'blue' | 'red';
+type CampId = (typeof KAYN_PATCH_PATH.commonRoute)[number];
 
 const KAYN_PATCH_PATH = {
   patch: '16.24',
@@ -36,21 +38,34 @@ const CAMP_LABELS: Record<(typeof KAYN_PATCH_PATH.commonRoute)[number], Bilingua
   krugs: { es: 'Krugs', en: 'Krugs' },
 };
 
-// Fixed centres of the six blue-side camps in the map image's 1838 × 1149
-// coordinate space. Red-side camps are their diagonal mirror; route order can
-// change, but a marker can only use the anchor assigned to its camp.
-const BLUE_SIDE_CAMPS: Record<(typeof KAYN_PATCH_PATH.commonRoute)[number], [number, number]> = {
-  blue: [500, 600],
-  gromp: [460, 500],
-  wolves: [620, 680],
-  raptors: [875, 715],
-  red: [945, 840],
-  krugs: [735, 805],
+// The map asset is the user-supplied 1280 × 1103 image. Positions are stored
+// per camp and per side, never per route step: changing the route only changes
+// the connecting line and the marker numbers, not where a camp lives.
+// These anchors are user-supplied approximations, not official game coordinates.
+const MAP_WIDTH = 1280;
+const MAP_HEIGHT = 1103;
+const CAMP_ANCHORS: Record<MapSide, Record<CampId, [number, number]>> = {
+  blue: {
+    blue: [450, 450],
+    gromp: [585, 300],
+    wolves: [550, 500],
+    raptors: [650, 640],
+    red: [520, 750],
+    krugs: [410, 570],
+  },
+  red: {
+    blue: [850, 520],
+    gromp: [1025, 450],
+    wolves: [900, 400],
+    raptors: [760, 320],
+    red: [950, 600],
+    krugs: [1010, 700],
+  },
 };
 
 export function JunglePathingGuide({ myChampion, enemyJungler, lang }: JunglePathingGuideProps) {
   const [mapView, setMapView] = useState<MapView>('mine');
-  const [side, setSide] = useState<'blue' | 'red'>('blue');
+  const [side, setSide] = useState<MapSide>('blue');
   const isEn = lang === 'en';
   const poppyVsKayn = myChampion.id === 'Poppy' && enemyJungler.id === 'Kayn';
   const earlyAdvantage = poppyVsKayn || (EARLY_FIGHTERS.has(myChampion.id) && FARMING_JUNGLERS.has(enemyJungler.id));
@@ -61,11 +76,9 @@ export function JunglePathingGuide({ myChampion, enemyJungler, lang }: JunglePat
     : hasPatchPathSample
       ? KAYN_PATCH_PATH.commonRoute
       : [];
-  const campPoints = route.map((camp) => {
-    const [baseX, baseY] = BLUE_SIDE_CAMPS[camp];
-    const reflect = (side === 'red') !== (mapView === 'enemy');
-    return reflect ? [1838 - baseX, 1149 - baseY] : [baseX, baseY];
-  });
+  // Enemy routes are drawn on the opposite side of the map from the player.
+  const displaySide: MapSide = mapView === 'enemy' ? (side === 'blue' ? 'red' : 'blue') : side;
+  const campPoints = route.map((camp) => CAMP_ANCHORS[displaySide][camp]);
   const routePath = campPoints.map(([x, y], index) => `${index === 0 ? 'M' : 'L'} ${x} ${y}`).join(' ');
   const duelVerdict = poppyVsKayn
     ? { es: 'VENTAJA TEMPRANA PARA POPPY, CONDICIONAL', en: 'EARLY EDGE TO POPPY, CONDITIONAL' }
@@ -125,15 +138,15 @@ export function JunglePathingGuide({ myChampion, enemyJungler, lang }: JunglePat
         </div>
       </div>
 
-      <div style={{ position: 'relative', overflow: 'hidden', border: '1px solid var(--border-subtle)', borderRadius: 14, background: '#101820', aspectRatio: '1838 / 1149' }}>
+      <div style={{ position: 'relative', overflow: 'hidden', border: '1px solid var(--border-subtle)', borderRadius: 14, background: '#101820', aspectRatio: `${MAP_WIDTH} / ${MAP_HEIGHT}` }}>
         <img src="/summoners-rift-pathing.webp" alt={isEn ? "Summoner's Rift map" : 'Mapa de la Grieta del Invocador'} style={{ display: 'block', width: '100%', height: '100%', objectFit: 'cover' }} />
         {campPoints.length > 0 ? (
-          <svg viewBox="0 0 1838 1149" role="img" aria-label={isEn ? `${mapView === 'mine' ? 'Recommended' : 'Likely enemy'} jungle route` : `Ruta ${mapView === 'mine' ? 'recomendada' : 'probable del rival'}`} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}>
-            <path d={routePath} fill="none" stroke={mapView === 'mine' ? '#42efaa' : '#ffc45c'} strokeWidth="17" strokeLinecap="round" strokeLinejoin="round" strokeDasharray={mapView === 'enemy' ? '28 18' : undefined} opacity="0.96" />
+          <svg viewBox={`0 0 ${MAP_WIDTH} ${MAP_HEIGHT}`} role="img" aria-label={isEn ? `${mapView === 'mine' ? 'Recommended' : 'Likely enemy'} jungle route` : `Ruta ${mapView === 'mine' ? 'recomendada' : 'probable del rival'}`} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}>
+            <path d={routePath} fill="none" stroke={mapView === 'mine' ? '#42efaa' : '#ffc45c'} strokeWidth="12" strokeLinecap="round" strokeLinejoin="round" strokeDasharray={mapView === 'enemy' ? '20 13' : undefined} opacity="0.96" />
             {campPoints.map(([x, y], index) => (
               <g key={`${x}-${y}-${index}`}>
-                <circle cx={x} cy={y} r="26" fill="#151927" stroke={mapView === 'mine' ? '#42efaa' : '#ffc45c'} strokeWidth="8" />
-                <text x={x} y={y + 9} textAnchor="middle" fill="#fff" fontSize="26" fontWeight="900">{index + 1}</text>
+                <circle cx={x} cy={y} r="18" fill="#151927" stroke={mapView === 'mine' ? '#42efaa' : '#ffc45c'} strokeWidth="6" />
+                <text x={x} y={y + 6} textAnchor="middle" fill="#fff" fontSize="18" fontWeight="900">{index + 1}</text>
               </g>
             ))}
           </svg>

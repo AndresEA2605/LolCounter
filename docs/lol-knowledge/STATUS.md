@@ -13,12 +13,13 @@ It is LoL Counter's persistent research memory: it keeps patch-scoped facts, sou
 - OP.GG has insufficient patch 16.24 Poppy path sample, so the app must call its Poppy clear a template.
 - A camp steal and the player's own clear are separate decisions. Advice must say **yes/no/conditional**, then list the checks for a safe attempt.
 - The app should show the opponent's likely route and make the game plan depend on both junglers; unknown routes must stay unknown.
+- The pathing map asset is now the user-supplied 1280 × 1103 image, with explicit per-camp, per-side anchors taken from the user's approximate coordinates.
 
 ## What is still missing
 
 - Reliable early-duel evidence for each common jungle matchup; public whole-game win rates cannot answer isolated 1v1 odds.
 - Patch-scoped path distributions for Poppy and most other jungle champions, plus stable sample metadata.
-- Verified camp-center coordinates on the app's map image for both sides.
+- Authoritative verification of the new map's camp-center coordinates for both sides; current anchors are user-supplied approximations.
 - Broad matchup-specific plans and champion-role-build evidence, especially for hybrid/flex picks.
 - Game-state facts (enemy location/health, lane priority, camp availability). The current plan is pre-game guidance and cannot observe these.
 

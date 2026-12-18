@@ -37,3 +37,12 @@ Append a short entry here whenever a user prompt produces reusable LoL knowledge
 - **Change:** Added a searchable any-champion build entry point beside counter results and reshaped jungle advice into three readable, matchup-specific action rows.
 - **Rule:** Recommendations should remain optional guidance. Always make it easy to get role-appropriate item advice for the champion the player actually chose.
 - **Remaining improvement:** Let the player explicitly select their role in this quick build entry when the counter lane is set to “All,” instead of relying on the champion's inferred primary lane.
+
+## 2026-12-18 — Replace the pathing map and re-anchor all six camps
+
+- **Prompt / correction:** The user supplied an updated 1280 × 1103 pathing image and asked to swap the existing map and place every camp coordinate correctly.
+- **Change:** Replaced `public/summoners-rift-pathing.webp` with the supplied image. `JunglePathingGuide` now stores a distinct anchor for each camp **and side** instead of mirroring one blue-side set; route controls still change only the line order and marker numbers. Map size, `viewBox`, `aspectRatio`, and marker scale now follow the new image.
+- **Coordinates supplied by the user (approximate pixels on 1280 × 1103):** Blue side — Blue (450,450), Gromp (585,300), Wolves (550,500), Raptors (650,640), Red (520,750), Krugs (410,570). Red side — Blue (850,520), Gromp (1025,450), Wolves (900,400), Raptors (760,320), Red (950,600), Krugs (1010,700).
+- **Confidence:** User-supplied estimate, not an official game map coordinate. The assistant could not visually inspect the image in this model, so the values were taken directly from the user rather than inferred.
+- **Rule:** Keep positions per camp and per side, never per route step. Do not replace explicit per-side anchors with diagonal reflection unless the map is proven symmetric.
+- **Remaining validation:** Confirm each anchor against an authoritative current map at desktop/mobile sizes; the supplied coordinates are explicitly approximate.
